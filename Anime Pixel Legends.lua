@@ -1,6 +1,3 @@
--- language: Luau, file: naree_diwa.luau, target: Roblox Executor (Anime Pixel Legends)
-repeat task.wait() until game:IsLoaded()
-
 local DEFAULT_CONFIG = {
     -- 1. จัดทีม 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
     AUTO_TEAM = true,
