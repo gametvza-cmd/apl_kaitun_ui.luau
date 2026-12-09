@@ -1,5 +1,14 @@
--- language: Luau, file: loader.lua, target: Roblox Executor (Naree DIWA Loader)
-local url = "https://raw.githubusercontent.com/gametvza-cmd/apl_kaitun_ui.luau/main/Anime%20Pixel%20Legends.lua?t=" .. tostring(os.time())
+-- language: Luau, file: loader.lua, target: Roblox Executor (Naree DIWA Zero-Cache Loader)
+local HttpService = game:GetService("HttpService")
+local ref = "main"
+pcall(function()
+    local meta = HttpService:JSONDecode(game:HttpGet("https://api.github.com/repos/gametvza-cmd/apl_kaitun_ui.luau/commits/main"))
+    if type(meta) == "table" and type(meta.sha) == "string" and #meta.sha >= 7 then
+        ref = meta.sha
+    end
+end)
+
+local url = "https://raw.githubusercontent.com/gametvza-cmd/apl_kaitun_ui.luau/" .. ref .. "/Anime%20Pixel%20Legends.lua"
 local ok, src = pcall(function()
     return game:HttpGet(url)
 end)
