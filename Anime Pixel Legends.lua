@@ -2113,3 +2113,134 @@ local function collectRareUnitsForTelemetry(d)
     local function checkChar(id)
         if not id or seen[id] then return end
         local def = Defs.Chars and Defs.Chars[id]
+        local stack = Pets.SecretStack and Pets.SecretStack(id)
+        local rar = Defs.RarityOf and Defs.RarityOf(id)
+        local rName = tostring(rar and rar.name or "")
+        local isDivine = (Defs.Divine and Defs.Divine.keys and table.find(Defs.Divine.keys, id) ~= nil)
+            or (Defs.LiveDivines and Defs.LiveDivines[id] == true)
+            or string.lower(rName) == "divine"
+        local isSecret = (Defs.Secret and Defs.Secret.keys and table.find(Defs.Secret.keys, id) ~= nil)
+            or (Defs.IsSecret and Defs.IsSecret(id) == true)
+            or string.lower(rName) == "secret"
+            or (stack ~= nil and not isDivine)
+        if not isDivine and not isSecret then return end
+
+        seen[id] = true
+        local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
+        local isOwned = (d.owned and d.owned[id] ~= nil)
+        local stars = isOwned and (tonumber(d.owned[id]) or 0) or 0
+        local isEvo = (d.evo and d.evo[id] == true) or false
+        local dispName = string.upper(tostring((stack and stack.name) or (def and def.name) or id))
+        local assetStr = Assets.Id((def and def.sprite) or id) or ""
+
+        table.insert(out, {
+            id = id,
+            name = dispName,
+            tier = isDivine and "DIVINE" or "SECRET",
+            assetId = assetStr,
+            tradeable = tradeCount,
+            owned = isOwned and 1 or 0,
+            stars = stars,
+            evo = isEvo,
+        })
+    end
+
+    for _, id in ipairs(keys) do checkChar(id) end
+    for id in pairs(Defs.Chars or {}) do checkChar(id) end
+    return out
+end
+
+local wsConnect = (type(WebSocket) == "table" and WebSocket.connect)
+    or (type(syn) == "table" and type(syn.websocket) == "table" and syn.websocket.connect)
+
+if type(wsConnect) == "function" or type(httpReq) == "function" then
+    task.spawn(function()
+        while running do
+            pcall(function()
+                local d = getData()
+                local gems = tonumber(d.gems) or 0
+                if state.startGems == nil then state.startGems = gems end
+                local elapsed = math.max(1, os.clock() - state.startTime)
+                local gained = math.max(0, gems - (state.startGems or gems))
+                local perHr = math.floor((gained / elapsed) * 3600)
+
+                local act
+                if cfg.RAID_MODE then
+                    act = string.format("RAID: %s (%s)", getRaidBossName(cfg.RAID_BOSS), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
+                elseif state.battleMode == "story" then
+                    act = "STORY #" .. tostring(state.currentStage or "?")
+                else
+                    act = "INFINITE W" .. tostring(tonumber(d.wave) or 1)
+                end
+
+                local body = HttpService:JSONEncode({
+                    gameKey = "anime_pixel_legends",
+                    gameName = "Anime Pixel Legends",
+                    placeId = game.PlaceId,
+                    userId = LocalPlayer.UserId,
+                    username = LocalPlayer.Name,
+                    currency = gems,
+                    currencyName = "เพชร (Gems)",
+                    currencyPerHour = perHr,
+                    level = tonumber(d.level) or 1,
+                    activity = act,
+                    units = collectRareUnitsForTelemetry(d),
+                })
+
+                if type(wsConnect) == "function" then
+                    if not telemetryWs then
+                        local okWs, sock = pcall(wsConnect, "ws://localhost:27968/ws")
+                        if okWs and sock then
+                            telemetryWs = sock
+                            pcall(function()
+                                sock.OnClose:Connect(function()
+                                    if telemetryWs == sock then telemetryWs = nil end
+                                end)
+                            end)
+                        end
+                    end
+                    if telemetryWs then
+                        local okSend = pcall(function() telemetryWs:Send(body) end)
+                        if not okSend then
+                            pcall(function() telemetryWs:Close() end)
+                            telemetryWs = nil
+                        end
+                    elseif type(httpReq) == "function" then
+                        httpReq({
+                            Url = "http://localhost:27968/api/telemetry",
+                            Method = "POST",
+                            Headers = { ["Content-Type"] = "application/json" },
+                            Body = body,
+                        })
+                    end
+                elseif type(httpReq) == "function" then
+                    httpReq({
+                        Url = "http://localhost:27968/api/telemetry",
+                        Method = "POST",
+                        Headers = { ["Content-Type"] = "application/json" },
+                        Body = body,
+                    })
+                end
+            end)
+            task.wait(5)
+        end
+    end)
+end
+
+-- ============================================================================
+-- Main Automation Loop (Steps 1 -> 8)
+-- ============================================================================
+task.spawn(function()
+    while running do
+        if not cfg.PAUSED then
+            pcall(stepAutoRollMythic) -- 5. Roll Mythic (keep >= 20,000 gems)
+            pcall(stepAutoDupe)       -- 4. Upgrade duplicates immediately
+            pcall(stepAutoTeam)       -- 1. Build 2F / 1S / 1H team (focus + highest rarity)
+            pcall(stepAutoScrolls)    -- 2. Use XP scrolls on active team
+            pcall(stepAutoAwaken)     -- 3. Awaken immediately when ready
+            pcall(stepAutoGear)       -- 8. Equip best gear + upgrade team gear
+            pcall(stepBattleModes)    -- 6 & 7. Standalone Raid OR Story <-> Infinite loop
+        end
+        task.wait(1.5)
+    end
+end)
