@@ -1969,8 +1969,14 @@ btnOpenSettings.Activated:Connect(function() showPage("settings") end)
 btnBackFromItems.Activated:Connect(function() showPage("main") end)
 btnBackFromSet.Activated:Connect(function() showPage("main") end)
 
+local telemetryWs = nil
+
 local function stopAll()
     running = false
+    if telemetryWs then
+        pcall(function() telemetryWs:Close() end)
+        telemetryWs = nil
+    end
     for _, conn in ipairs(connections) do
         pcall(function() conn:Disconnect() end)
     end
@@ -2097,19 +2103,13 @@ task.spawn(function()
 end)
 
 -- ============================================================================
--- Main Automation Loop (Steps 1 -> 8)
+-- MyRam Multi-Instance Dashboard Telemetry Reporter (127.0.0.1:27968)
 -- ============================================================================
-task.spawn(function()
-    while running do
-        if not cfg.PAUSED then
-            pcall(stepAutoRollMythic) -- 5. Roll Mythic (keep >= 20,000 gems)
-            pcall(stepAutoDupe)       -- 4. Upgrade duplicates immediately
-            pcall(stepAutoTeam)       -- 1. Build 2F / 1S / 1H team (focus + highest rarity)
-            pcall(stepAutoScrolls)    -- 2. Use XP scrolls on active team
-            pcall(stepAutoAwaken)     -- 3. Awaken immediately when ready
-            pcall(stepAutoGear)       -- 8. Equip best gear + upgrade team gear
-            pcall(stepBattleModes)    -- 6 & 7. Standalone Raid OR Story <-> Infinite loop
-        end
-        task.wait(1.5)
-    end
-end)
+local httpReq = request or http_request or (syn and syn.request) or (http and http.request)
+local function collectRareUnitsForTelemetry(d)
+    local out = {}
+    local seen = {}
+    local keys = Defs.CharKeys or {}
+    local function checkChar(id)
+        if not id or seen[id] then return end
+        local def = Defs.Chars and Defs.Chars[id]
