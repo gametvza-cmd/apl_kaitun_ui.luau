@@ -2,7 +2,8 @@
 repeat task.wait() until game:IsLoaded()
 
 local DEFAULT_CONFIG = {
-    -- ระบบเริ่มต้น / โค้ด / เคลมรางวัลอัตโนมัติ
+    -- ระบบเริ่มต้น / ความเร็วเกม / โค้ด / เคลมรางวัลอัตโนมัติ
+    AUTO_SPEED = true,             -- ปรับความเร็วเกม 2x อัตโนมัติ (ถ้ามี Gamepass 3x จะปรับเป็น 3x)
     AUTO_SKIP_TUTORIAL = true,
     AUTO_REDEEM_CODES = true,
     CUSTOM_CODES = "",
@@ -10,6 +11,10 @@ local DEFAULT_CONFIG = {
     AUTO_CLAIM_QUESTS = true,
     AUTO_CLAIM_ACHIEVEMENTS = true,
     AUTO_CLAIM_INDEX = true,
+
+    -- การแสดงผล UI (รองรับทั้ง PC / มือถือ / MuMu12 / LDPlayer)
+    UI_LAYOUT = "AUTO",            -- "AUTO" | "LANDSCAPE" (แนวนอน) | "PORTRAIT" (แนวตั้ง)
+    UI_SCALE = 100,                -- ซูมขนาด UI (65 - 140%)
 
     -- 1. จัดทีม 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
     AUTO_TEAM = true,
@@ -642,6 +647,17 @@ local BUILTIN_CODES = {
     "350KCCU",
     "400KCCU",
 }
+
+local function stepAutoSpeed()
+    if not cfg.AUTO_SPEED then return end
+    local d = getData()
+    local okMax, maxSpd = pcall(Defs.MaxSpeed, d)
+    local want = (okMax and tonumber(maxSpd) and maxSpd >= 2) and math.floor(maxSpd) or (tonumber(Defs.FreeSpeed) or 2)
+    if (tonumber(d.speed) or 1) ~= want then
+        d.speed = want
+        fire("Setting", "speed", want)
+    end
+end
 
 local function stepSkipTutorial()
     if not cfg.AUTO_SKIP_TUTORIAL then return end
@@ -1460,30 +1476,47 @@ local function addStroke(parent, color, thickness)
     }, parent)
 end
 
+local THAI_FONT = Enum.Font.GothamBold
+
+local function hasThaiText(s)
+    return type(s) == "string" and string.find(s, "\224\184") ~= nil or (type(s) == "string" and string.find(s, "\224\185") ~= nil)
+end
+
 local function mkLabel(parent, text, size, color, xAlign)
     local baseZ = (parent and parent:IsA("GuiObject") and parent.ZIndex or 20) + 2
+    local isThai = hasThaiText(text)
     local lbl = mk("TextLabel", {
         BackgroundTransparency = 1,
         Text = text or "",
-        Font = PIXEL_FONT,
-        TextSize = size or 13,
+        Font = isThai and THAI_FONT or PIXEL_FONT,
+        TextSize = (size or 13) + (isThai and 4 or 2),
         TextColor3 = color or COL.white,
         TextXAlignment = xAlign or Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Center,
         TextTruncate = Enum.TextTruncate.AtEnd,
         ZIndex = baseZ,
     }, parent)
-    mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.5 }, lbl)
+    mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.6 }, lbl)
+    -- Auto-switch font if .Text is dynamically changed to Thai later
+    lbl:GetPropertyChangedSignal("Text"):Connect(function()
+        local nowThai = hasThaiText(lbl.Text)
+        local targetFont = nowThai and THAI_FONT or PIXEL_FONT
+        if lbl.Font ~= targetFont then
+            lbl.Font = targetFont
+        end
+    end)
     return lbl
 end
 
 local function mkButton(parent, props)
     local baseZ = (parent and parent:IsA("GuiObject") and parent.ZIndex or 20) + 2
-    props.Font = PIXEL_FONT
+    local isThai = hasThaiText(props.Text)
+    props.Font = isThai and THAI_FONT or PIXEL_FONT
     props.AutoButtonColor = true
+    if props.TextSize then props.TextSize = props.TextSize + (isThai and 4 or 2) end
     if props.ZIndex == nil then props.ZIndex = baseZ end
     local b = mk("TextButton", props, parent)
-    mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.2 }, b)
+    mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.3 }, b)
     return b
 end
 
@@ -1507,16 +1540,74 @@ local function putGameIcon(parent, iconKey, sizePx, posUDim2, zIdx)
     return ok and res or nil
 end
 
--- Main Draggable Window
+-- Responsive Window + UIScale + Floating Mini Pill (PC / Mobile / MuMu12 / LDPlayer)
+local UserInputService = game:GetService("UserInputService")
+local PORTRAIT_W, PORTRAIT_H = 516, 656
+local LANDSCAPE_W, LANDSCAPE_H = 840, 444
+
+local function isLandscapeActive()
+    if cfg.UI_LAYOUT == "LANDSCAPE" then return true end
+    if cfg.UI_LAYOUT == "PORTRAIT" then return false end
+    -- AUTO: use Landscape automatically on touch devices or low-height emulator screens (MuMu12 / LDPlayer)
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    return UserInputService.TouchEnabled or (vp.Y <= 740 and vp.X > vp.Y)
+end
+
 local win = mk("Frame", {
     Name = "Window",
-    Size = UDim2.fromOffset(472, 628),
-    Position = UDim2.new(0.5, -236, 0.5, -314),
+    Size = UDim2.fromOffset(PORTRAIT_W, PORTRAIT_H),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
     BackgroundColor3 = COL.bg,
     BorderSizePixel = 0,
     Active = true,
 }, gui)
 addStroke(win, Color3.fromRGB(8, 8, 12), 3)
+
+local winScale = mk("UIScale", { Scale = 1 }, win)
+
+-- Floating Mini Pill when minimized (super convenient on Mobile / Emulator)
+local miniPill = mkButton(gui, {
+    Name = "MiniPill",
+    Size = UDim2.fromOffset(186, 38),
+    Position = UDim2.new(0.5, -93, 0, 10),
+    BackgroundColor3 = COL.header,
+    Text = "NAREE DIWA [เปิด]",
+    TextSize = 13,
+    TextColor3 = COL.gold,
+    BorderSizePixel = 0,
+    Visible = false,
+})
+addStroke(miniPill, COL.gold, 2)
+
+local function attachDrag(handleObj, targetObj, getScaleFn)
+    local dragging, dragStart, startPos = false, nil, nil
+    handleObj.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = inp.Position
+            startPos = targetObj.Position
+        end
+    end)
+    handleObj.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    table.insert(connections, UserInputService.InputChanged:Connect(function(inp)
+        if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+            local delta = inp.Position - dragStart
+            targetObj.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end))
+end
+attachDrag(miniPill, miniPill)
 
 local innerBorder = mk("Frame", {
     Size = UDim2.new(1, -4, 1, -4),
@@ -1528,41 +1619,19 @@ addStroke(innerBorder, COL.border, 1)
 -- Drag logic via Header
 local header = mk("Frame", {
     Name = "Header",
-    Size = UDim2.new(1, -6, 0, 38),
+    Size = UDim2.new(1, -6, 0, 40),
     Position = UDim2.fromOffset(3, 3),
     BackgroundColor3 = COL.header,
     BorderSizePixel = 0,
     Active = true,
 }, win)
 addStroke(header, COL.border, 1)
+attachDrag(header, win)
 
-do
-    local UserInputService = game:GetService("UserInputService")
-    local dragging, dragStart, startPos = false, nil, nil
-    header.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = inp.Position
-            startPos = win.Position
-        end
-    end)
-    header.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-    table.insert(connections, UserInputService.InputChanged:Connect(function(inp)
-        if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-            local delta = inp.Position - dragStart
-            win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end))
-end
-
--- Header Icon + "NAREE DIWA" + "APL FARM" + Minimize "-"
+-- Header Icon + "NAREE DIWA" + Layout Toggle + Zoom (- / % / +) + Minimize
 local hdrSpriteHolder = mk("Frame", {
     Size = UDim2.fromOffset(26, 26),
-    Position = UDim2.fromOffset(8, 6),
+    Position = UDim2.fromOffset(8, 7),
     BackgroundTransparency = 1,
     ClipsDescendants = true,
 }, header)
@@ -1570,38 +1639,73 @@ pcall(function()
     PetsUI.Image(hdrSpriteHolder, "pet_fox", { Size = UDim2.fromScale(1, 1), ZIndex = hdrSpriteHolder.ZIndex + 2 })
 end)
 
-local titleLbl = mkLabel(header, "NAREE DIWA", 17, COL.gold, Enum.TextXAlignment.Left)
-titleLbl.Size = UDim2.fromOffset(220, 38)
-titleLbl.Position = UDim2.fromOffset(40, 0)
+local titleLbl = mkLabel(header, "NAREE DIWA", 16, COL.gold, Enum.TextXAlignment.Left)
+titleLbl.Size = UDim2.fromOffset(180, 40)
+titleLbl.Position = UDim2.fromOffset(38, 0)
 
-local subTitleLbl = mkLabel(header, "APL FARM", 13, COL.cyan, Enum.TextXAlignment.Right)
-subTitleLbl.Size = UDim2.fromOffset(120, 38)
-subTitleLbl.Position = UDim2.new(1, -162, 0, 0)
+local layoutToggleBtn = mkButton(header, {
+    Size = UDim2.fromOffset(82, 28),
+    Position = UDim2.new(1, -222, 0.5, -14),
+    BackgroundColor3 = COL.blue,
+    Text = "แนวนอน",
+    TextSize = 11,
+    TextColor3 = COL.white,
+    BorderSizePixel = 0,
+})
+addStroke(layoutToggleBtn, COL.border, 1)
 
-local minBtn = mkButton(header, {
-    Size = UDim2.fromOffset(28, 26),
-    Position = UDim2.new(1, -34, 0, 6),
+local zoomMinusBtn = mkButton(header, {
+    Size = UDim2.fromOffset(26, 28),
+    Position = UDim2.new(1, -134, 0.5, -14),
     BackgroundColor3 = COL.panel,
     Text = "-",
-    TextSize = 18,
+    TextSize = 14,
     TextColor3 = COL.white,
+    BorderSizePixel = 0,
+})
+addStroke(zoomMinusBtn, COL.border, 1)
+
+local zoomValLbl = mkLabel(header, "100%", 11, COL.cyan, Enum.TextXAlignment.Center)
+zoomValLbl.Size = UDim2.fromOffset(44, 28)
+zoomValLbl.Position = UDim2.new(1, -107, 0.5, -14)
+
+local zoomPlusBtn = mkButton(header, {
+    Size = UDim2.fromOffset(26, 28),
+    Position = UDim2.new(1, -62, 0.5, -14),
+    BackgroundColor3 = COL.panel,
+    Text = "+",
+    TextSize = 14,
+    TextColor3 = COL.white,
+    BorderSizePixel = 0,
+})
+addStroke(zoomPlusBtn, COL.border, 1)
+
+local minBtn = mkButton(header, {
+    Size = UDim2.fromOffset(28, 28),
+    Position = UDim2.new(1, -32, 0.5, -14),
+    BackgroundColor3 = COL.panel,
+    Text = "_",
+    TextSize = 14,
+    TextColor3 = COL.gold,
     BorderSizePixel = 0,
 })
 addStroke(minBtn, COL.border, 1)
 
 local body = mk("Frame", {
     Name = "Body",
-    Size = UDim2.new(1, -20, 1, -52),
-    Position = UDim2.fromOffset(10, 46),
+    Size = UDim2.new(1, -20, 1, -54),
+    Position = UDim2.fromOffset(10, 48),
     BackgroundTransparency = 1,
 }, win)
 
-minBtn.Activated:Connect(function()
-    state.minimized = not state.minimized
-    body.Visible = not state.minimized
-    win.Size = state.minimized and UDim2.fromOffset(472, 44) or UDim2.fromOffset(472, 628)
-    minBtn.Text = state.minimized and "+" or "-"
-end)
+local function setMinimized(isMin)
+    state.minimized = isMin
+    win.Visible = not isMin
+    miniPill.Visible = isMin
+end
+
+minBtn.Activated:Connect(function() setMinimized(true) end)
+miniPill.Activated:Connect(function() setMinimized(false) end)
 
 -- ============================================================================
 -- PAGE 1: MAIN DASHBOARD
@@ -1810,10 +1914,16 @@ local gemRateLbl = mkLabel(statsCard, "0 gem/hr  -  run 00:00:00", 11, COL.dim, 
 gemRateLbl.Size = UDim2.new(1, -20, 0, 16)
 gemRateLbl.Position = UDim2.fromOffset(10, 52)
 
--- Bottom 3 Buttons: ตั้งค่า | ไอเท็ม | หยุดสคริปต์
-local btnOpenSettings = mkButton(mainPage, {
-    Size = UDim2.new(1 / 3, -4, 0, 40),
-    Position = UDim2.new(0, 0, 1, -40),
+-- Bottom 3 Buttons Container: ตั้งค่า | ไอเท็ม | หยุดสคริปต์
+local bottomBtnRow = mk("Frame", {
+    Size = UDim2.new(1, 0, 0, 44),
+    Position = UDim2.new(0, 0, 1, -44),
+    BackgroundTransparency = 1,
+}, mainPage)
+
+local btnOpenSettings = mkButton(bottomBtnRow, {
+    Size = UDim2.new(1 / 3, -4, 1, 0),
+    Position = UDim2.new(0, 0, 0, 0),
     BackgroundColor3 = COL.grey,
     Text = "ตั้งค่า",
     TextSize = 15,
@@ -1822,9 +1932,9 @@ local btnOpenSettings = mkButton(mainPage, {
 })
 addStroke(btnOpenSettings, COL.border, 1)
 
-local btnOpenItems = mkButton(mainPage, {
-    Size = UDim2.new(1 / 3, -4, 0, 40),
-    Position = UDim2.new(1 / 3, 2, 1, -40),
+local btnOpenItems = mkButton(bottomBtnRow, {
+    Size = UDim2.new(1 / 3, -4, 1, 0),
+    Position = UDim2.new(1 / 3, 2, 0, 0),
     BackgroundColor3 = COL.blue,
     Text = "ไอเท็ม",
     TextSize = 15,
@@ -1833,9 +1943,9 @@ local btnOpenItems = mkButton(mainPage, {
 })
 addStroke(btnOpenItems, COL.border, 1)
 
-local btnStopScript = mkButton(mainPage, {
-    Size = UDim2.new(1 / 3, -4, 0, 40),
-    Position = UDim2.new(2 / 3, 4, 1, -40),
+local btnStopScript = mkButton(bottomBtnRow, {
+    Size = UDim2.new(1 / 3, -4, 1, 0),
+    Position = UDim2.new(2 / 3, 4, 0, 0),
     BackgroundColor3 = COL.red,
     Text = "หยุดสคริปต์",
     TextSize = 15,
@@ -1843,6 +1953,181 @@ local btnStopScript = mkButton(mainPage, {
     BorderSizePixel = 0,
 })
 addStroke(btnStopScript, COL.border, 1)
+
+-- Landscape Right-Side Quick Info & Shortcut Box (Mobile / Emulator Friendly)
+local quickBox = mk("Frame", {
+    Size = UDim2.new(0.495, 0, 0, 138),
+    Position = UDim2.new(0.505, 0, 0, 248),
+    BackgroundColor3 = COL.card,
+    BorderSizePixel = 0,
+    Visible = false,
+}, mainPage)
+addStroke(quickBox, COL.border, 1)
+
+local quickInfoLbl = mkLabel(quickBox, "SPEED 2X  |  ROLL 10X", 13, COL.gold, Enum.TextXAlignment.Left)
+quickInfoLbl.Size = UDim2.new(1, -16, 0, 24)
+quickInfoLbl.Position = UDim2.fromOffset(10, 6)
+
+local qBtnFarm = mkButton(quickBox, {
+    Size = UDim2.new(0.5, -10, 0, 44),
+    Position = UDim2.new(0, 8, 0, 36),
+    BackgroundColor3 = COL.panel,
+    Text = "สลับโหมดฟาร์ม",
+    TextSize = 13,
+    TextColor3 = COL.cyan,
+    BorderSizePixel = 0,
+})
+addStroke(qBtnFarm, COL.border, 1)
+
+local qBtnRaid = mkButton(quickBox, {
+    Size = UDim2.new(0.5, -10, 0, 44),
+    Position = UDim2.new(0.5, 2, 0, 36),
+    BackgroundColor3 = COL.panel,
+    Text = "RAID: OFF",
+    TextSize = 13,
+    TextColor3 = COL.orange,
+    BorderSizePixel = 0,
+})
+addStroke(qBtnRaid, COL.border, 1)
+
+local qBtnRollBatch = mkButton(quickBox, {
+    Size = UDim2.new(0.5, -10, 0, 44),
+    Position = UDim2.new(0, 8, 0, 86),
+    BackgroundColor3 = COL.panel,
+    Text = "สุ่ม: 10x",
+    TextSize = 13,
+    TextColor3 = COL.pink,
+    BorderSizePixel = 0,
+})
+addStroke(qBtnRollBatch, COL.border, 1)
+
+local qBtnHide = mkButton(quickBox, {
+    Size = UDim2.new(0.5, -10, 0, 44),
+    Position = UDim2.new(0.5, 2, 0, 86),
+    BackgroundColor3 = COL.header,
+    Text = "พับเก็บหน้าต่าง",
+    TextSize = 13,
+    TextColor3 = COL.gold,
+    BorderSizePixel = 0,
+})
+addStroke(qBtnHide, COL.gold, 1)
+qBtnHide.Activated:Connect(function() setMinimized(true) end)
+
+-- Dynamic Layout Engine: switches seamlessly between LANDSCAPE (แนวนอน) & PORTRAIT (แนวตั้ง) + Auto Fit Screen
+local function applyWindowScaleAndLayout()
+    local land = isLandscapeActive()
+    local targetW = land and LANDSCAPE_W or PORTRAIT_W
+    local targetH = land and LANDSCAPE_H or PORTRAIT_H
+    win.Size = UDim2.fromOffset(targetW, targetH)
+    layoutToggleBtn.Text = land and "แนวตั้ง" or "แนวนอน"
+    layoutToggleBtn.BackgroundColor3 = land and COL.purple or COL.blue
+
+    local userPct = math.clamp(tonumber(cfg.UI_SCALE) or 100, 65, 140)
+    cfg.UI_SCALE = userPct
+    zoomValLbl.Text = tostring(math.floor(userPct)) .. "%"
+
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    local fitX = (vp.X * 0.95) / targetW
+    local fitY = (vp.Y * 0.92) / targetH
+    local autoFit = math.min(1, fitX, fitY)
+    winScale.Scale = math.clamp(autoFit * (userPct / 100), 0.42, 1.45)
+
+    if land then
+        -- 2-Column Horizontal Layout (ideal for Mobile / MuMu12 / LDPlayer)
+        plrNameLbl.Size = UDim2.new(0.32, 0, 0, 22)
+        plrNameLbl.Position = UDim2.fromOffset(2, 0)
+        plrLvLbl.Size = UDim2.new(0.165, -2, 0, 22)
+        plrLvLbl.Position = UDim2.new(0.32, 0, 0, 0)
+
+        xpBarBg.Size = UDim2.new(0.485, 0, 0, 14)
+        xpBarBg.Position = UDim2.fromOffset(0, 24)
+        xpValLbl.Size = UDim2.new(0.485, 0, 0, 16)
+        xpValLbl.Position = UDim2.fromOffset(0, 40)
+
+        resRow.Size = UDim2.new(0.485, 0, 0, 86)
+        resRow.Position = UDim2.fromOffset(0, 60)
+
+        doingCard.Size = UDim2.new(0.485, 0, 0, 84)
+        doingCard.Position = UDim2.fromOffset(0, 152)
+
+        statsCard.Size = UDim2.new(0.485, 0, 0, 84)
+        statsCard.Position = UDim2.fromOffset(0, 242)
+
+        bottomBtnRow.Size = UDim2.new(0.485, 0, 0, 46)
+        bottomBtnRow.Position = UDim2.new(0, 0, 1, -46)
+
+        modeBox.Size = UDim2.new(0.495, 0, 0, 108)
+        modeBox.Position = UDim2.new(0.505, 0, 0, 0)
+
+        teamHdrLbl.Position = UDim2.new(0.505, 2, 0, 116)
+        mythicStatusLbl.Size = UDim2.new(0.495, -62, 0, 20)
+        mythicStatusLbl.Position = UDim2.new(0.505, 60, 0, 116)
+
+        teamRow.Size = UDim2.new(0.495, 0, 0, 96)
+        teamRow.Position = UDim2.new(0.505, 0, 0, 140)
+
+        quickBox.Visible = true
+    else
+        -- Classic Portrait Layout
+        plrNameLbl.Size = UDim2.new(0.65, 0, 0, 22)
+        plrNameLbl.Position = UDim2.fromOffset(2, 0)
+        plrLvLbl.Size = UDim2.new(0.35, -2, 0, 22)
+        plrLvLbl.Position = UDim2.new(0.65, 0, 0, 0)
+
+        xpBarBg.Size = UDim2.new(1, 0, 0, 14)
+        xpBarBg.Position = UDim2.fromOffset(0, 24)
+        xpValLbl.Size = UDim2.new(1, 0, 0, 16)
+        xpValLbl.Position = UDim2.fromOffset(0, 41)
+
+        resRow.Size = UDim2.new(1, 0, 0, 88)
+        resRow.Position = UDim2.fromOffset(0, 62)
+
+        modeBox.Size = UDim2.new(1, 0, 0, 104)
+        modeBox.Position = UDim2.fromOffset(0, 158)
+
+        teamHdrLbl.Position = UDim2.fromOffset(2, 270)
+        mythicStatusLbl.Size = UDim2.new(1, -68, 0, 20)
+        mythicStatusLbl.Position = UDim2.fromOffset(66, 270)
+
+        teamRow.Size = UDim2.new(1, 0, 0, 82)
+        teamRow.Position = UDim2.fromOffset(0, 294)
+
+        doingCard.Size = UDim2.new(1, 0, 0, 80)
+        doingCard.Position = UDim2.fromOffset(0, 384)
+
+        statsCard.Size = UDim2.new(1, 0, 0, 82)
+        statsCard.Position = UDim2.fromOffset(0, 472)
+
+        bottomBtnRow.Size = UDim2.new(1, 0, 0, 44)
+        bottomBtnRow.Position = UDim2.new(0, 0, 1, -44)
+
+        quickBox.Visible = false
+    end
+end
+
+layoutToggleBtn.Activated:Connect(function()
+    cfg.UI_LAYOUT = isLandscapeActive() and "PORTRAIT" or "LANDSCAPE"
+    applyWindowScaleAndLayout()
+    saveConfig()
+end)
+
+zoomMinusBtn.Activated:Connect(function()
+    cfg.UI_SCALE = math.max(65, (tonumber(cfg.UI_SCALE) or 100) - 10)
+    applyWindowScaleAndLayout()
+    saveConfig()
+end)
+
+zoomPlusBtn.Activated:Connect(function()
+    cfg.UI_SCALE = math.min(140, (tonumber(cfg.UI_SCALE) or 100) + 10)
+    applyWindowScaleAndLayout()
+    saveConfig()
+end)
+
+if workspace.CurrentCamera then
+    table.insert(connections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyWindowScaleAndLayout))
+end
+applyWindowScaleAndLayout()
 
 -- ============================================================================
 -- PAGE 2: INVENTORY VIEWER (ITEMS / CHARS / GEAR / PETS)
@@ -1908,7 +2193,7 @@ local invGridScroll = mk("ScrollingFrame", {
 addStroke(invGridScroll, COL.border, 1)
 
 mk("UIGridLayout", {
-    CellSize = UDim2.fromOffset(82, 108),
+    CellSize = UDim2.fromOffset(92, 118),
     CellPadding = UDim2.fromOffset(6, 6),
     SortOrder = Enum.SortOrder.LayoutOrder,
 }, invGridScroll)
@@ -2184,14 +2469,14 @@ local orderCounter = 0
 local function nextOrder() orderCounter += 1 return orderCounter end
 
 local function addSectionHeader(text, col)
-    local h = mkLabel(setListScroll, text, 12, col or COL.cyan, Enum.TextXAlignment.Left)
-    h.Size = UDim2.new(1, -6, 0, 20)
+    local h = mkLabel(setListScroll, text, 13, col or COL.cyan, Enum.TextXAlignment.Left)
+    h.Size = UDim2.new(1, -6, 0, 24)
     h.LayoutOrder = nextOrder()
 end
 
 local function addToggleRow(cfgKey, labelText, onChange)
     local row = mkButton(setListScroll, {
-        Size = UDim2.new(1, -6, 0, 32),
+        Size = UDim2.new(1, -6, 0, 38),
         BackgroundColor3 = COL.panel,
         Text = "",
         BorderSizePixel = 0,
@@ -2200,12 +2485,12 @@ local function addToggleRow(cfgKey, labelText, onChange)
     addStroke(row, COL.border, 1)
 
     local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
-    lbl.Size = UDim2.new(0.76, 0, 1, 0)
+    lbl.Size = UDim2.new(0.78, 0, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
 
     local val = mkLabel(row, cfg[cfgKey] and "ON" or "OFF", 13, cfg[cfgKey] and COL.green or COL.red, Enum.TextXAlignment.Right)
-    val.Size = UDim2.new(0.24, -10, 1, 0)
-    val.Position = UDim2.new(0.76, 0, 0, 0)
+    val.Size = UDim2.new(0.22, -10, 1, 0)
+    val.Position = UDim2.new(0.78, 0, 0, 0)
 
     local function refresh()
         val.Text = cfg[cfgKey] and "ON" or "OFF"
@@ -2224,20 +2509,20 @@ end
 
 local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     local row = mk("Frame", {
-        Size = UDim2.new(1, -6, 0, 34),
+        Size = UDim2.new(1, -6, 0, 38),
         BackgroundColor3 = COL.panel,
         BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(row, COL.border, 1)
 
-    local lbl = mkLabel(row, labelText, 11, COL.white, Enum.TextXAlignment.Left)
-    lbl.Size = UDim2.new(1, -138, 1, 0)
+    local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
+    lbl.Size = UDim2.new(1, -146, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
 
     local boxBg = mk("Frame", {
-        Size = UDim2.fromOffset(118, 24),
-        Position = UDim2.new(1, -124, 0.5, -12),
+        Size = UDim2.fromOffset(126, 28),
+        Position = UDim2.new(1, -132, 0.5, -14),
         BackgroundColor3 = COL.bg,
         BorderSizePixel = 0,
     }, row)
@@ -2251,7 +2536,7 @@ local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
         PlaceholderText = "พิมพ์ตัวเลข...",
         ClearTextOnFocus = false,
         Font = PIXEL_FONT,
-        TextSize = 13,
+        TextSize = 15,
         TextColor3 = accentCol or COL.gold,
         PlaceholderColor3 = COL.dim,
         TextXAlignment = Enum.TextXAlignment.Right,
@@ -2275,20 +2560,20 @@ end
 
 local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     local row = mk("Frame", {
-        Size = UDim2.new(1, -6, 0, 34),
+        Size = UDim2.new(1, -6, 0, 38),
         BackgroundColor3 = COL.panel,
         BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(row, COL.border, 1)
 
-    local lbl = mkLabel(row, labelText, 11, COL.white, Enum.TextXAlignment.Left)
-    lbl.Size = UDim2.new(1, -142, 1, 0)
+    local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
+    lbl.Size = UDim2.new(1, -150, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
 
     local bMinus = mkButton(row, {
-        Size = UDim2.fromOffset(26, 24),
-        Position = UDim2.new(1, -128, 0.5, -12),
+        Size = UDim2.fromOffset(28, 28),
+        Position = UDim2.new(1, -134, 0.5, -14),
         BackgroundColor3 = COL.grey,
         Text = "-",
         TextSize = 15,
@@ -2297,8 +2582,8 @@ local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     })
 
     local boxBg = mk("Frame", {
-        Size = UDim2.fromOffset(62, 24),
-        Position = UDim2.new(1, -98, 0.5, -12),
+        Size = UDim2.fromOffset(64, 28),
+        Position = UDim2.new(1, -102, 0.5, -14),
         BackgroundColor3 = COL.bg,
         BorderSizePixel = 0,
     }, row)
@@ -2311,15 +2596,15 @@ local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
         Text = tostring(math.floor(tonumber(cfg[cfgKey]) or minVal)),
         ClearTextOnFocus = false,
         Font = PIXEL_FONT,
-        TextSize = 13,
+        TextSize = 15,
         TextColor3 = accentCol or COL.gold,
         TextXAlignment = Enum.TextXAlignment.Center,
         ZIndex = boxBg.ZIndex + 2,
     }, boxBg)
 
     local bPlus = mkButton(row, {
-        Size = UDim2.fromOffset(26, 24),
-        Position = UDim2.new(1, -32, 0.5, -12),
+        Size = UDim2.fromOffset(28, 28),
+        Position = UDim2.new(1, -34, 0.5, -14),
         BackgroundColor3 = COL.grey,
         Text = "+",
         TextSize = 15,
@@ -2342,8 +2627,9 @@ local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     end)
 end
 
--- Section 0: Tutorial, Codes, Claims & Taiyaki 5h Buff
-addSectionHeader("TUTORIAL / CODES / AUTO CLAIM / TAIYAKI 5H", COL.green)
+-- Section 0: Speed, Tutorial, Codes, Claims & Taiyaki 5h Buff
+addSectionHeader("SPEED / TUTORIAL / CODES / AUTO CLAIM / TAIYAKI", COL.green)
+addToggleRow("AUTO_SPEED", "ปรับความเร็วเกม 2x อัตโนมัติ (มีพาสเปิด 3x)")
 addToggleRow("AUTO_SKIP_TUTORIAL", "ข้าม Tutorial + รับฟรี 10 โรลแรก")
 addToggleRow("AUTO_REDEEM_CODES", "ใส่ Code อัตโนมัติ (เช็กซ้ำเมื่อเลเวลถึง)")
 
@@ -2501,6 +2787,7 @@ end
 
 -- Section: Summon Batch (10x / 50x) + Mythic & Soul King (Divine)
 addSectionHeader("SUMMON MODE (10x / 50x) + MYTHIC & SOUL KING", COL.pink)
+local syncBatchBtnsGlobal
 
 do
     local batchRow = mk("Frame", {
@@ -2542,22 +2829,23 @@ do
         btn10.BackgroundColor3 = (not is50) and COL.cyan or COL.grey
         btn50.BackgroundColor3 = is50 and COL.purple or COL.grey
     end
+    syncBatchBtnsGlobal = syncBatchBtns
     btn10.Activated:Connect(function() cfg.ROLL_BATCH = 10 syncBatchBtns() saveConfig() end)
     btn50.Activated:Connect(function() cfg.ROLL_BATCH = 50 syncBatchBtns() saveConfig() end)
 end
 
 -- Mythic Summon Sub-Section
-addSectionHeader("MYTHIC SUMMON (พิมพ์ใส่จำนวนเพชรเองได้)", COL.pink)
+addSectionHeader("MYTHIC SUMMON (สะสมถึงเป้า -> สุ่มรัวลงมาหยุดที่ขั้นต่ำ)", COL.pink)
 addToggleRow("AUTO_ROLL_MYTHIC", "5A. เปิดสุ่มหาตัวละคร Mythic")
-addNumberInputRow("MYTHIC_CONTINUE_GEMS", "เพชรเกินเท่านี้ให้สุ่ม Mythic ต่อ:", 0, 999999999, COL.cyan)
-addNumberInputRow("MIN_GEMS_KEEP", "เพชรขั้นต่ำที่ต้องเหลือ (Mythic):", 0, 999999999, COL.gold)
+addNumberInputRow("MYTHIC_CONTINUE_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.cyan)
+addNumberInputRow("MIN_GEMS_KEEP", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.gold)
 addStepperInputRow("TARGET_MYTHICS", "ได้ Mythic ครบกี่ตัวแล้วหยุดสุ่ม:", 1, 99, COL.pink)
 
 -- Soul King (Divine) Summon Sub-Section
 addSectionHeader("SOUL KING (DIVINE) SUMMON", COL.gold)
 addToggleRow("AUTO_ROLL_SOULKING", "5B. เปิดสุ่มหา Soul King (Divine)")
-addNumberInputRow("SOULKING_START_GEMS", "ต้องมีเพชรเท่าไหร่ถึงเริ่มสุ่มได้:", 0, 999999999, COL.gold)
-addNumberInputRow("SOULKING_CONTINUE_GEMS", "เพชรเกินเท่านี้ให้สุ่มต่อ (เหลือขั้นต่ำ):", 0, 999999999, COL.cyan)
+addNumberInputRow("SOULKING_START_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.gold)
+addNumberInputRow("SOULKING_CONTINUE_GEMS", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.cyan)
 addStepperInputRow("TARGET_SOULKING", "สุ่มได้ Soul King กี่ตัวแล้วหยุด:", 1, 999, COL.gold)
 
 -- Section: Story / Infinite Loop (6)
@@ -2695,306 +2983,18 @@ do
     end
 end
 
--- Navigation Wiring
-local function showPage(p)
-    state.page = p
-    mainPage.Visible = (p == "main")
-    itemsPage.Visible = (p == "items")
-    settingsPage.Visible = (p == "settings")
-    if p == "items" then populateInventoryGrid() end
-end
-
-btnOpenItems.Activated:Connect(function() showPage("items") end)
-btnOpenSettings.Activated:Connect(function() showPage("settings") end)
-btnBackFromItems.Activated:Connect(function() showPage("main") end)
-btnBackFromSet.Activated:Connect(function() showPage("main") end)
-
-local telemetryWs = nil
-
-local function stopAll()
-    running = false
-    if telemetryWs then
-        pcall(function() telemetryWs:Close() end)
-        telemetryWs = nil
+-- Wire Landscape Quick Buttons to Settings State
+qBtnFarm.Activated:Connect(function()
+    if cfg.RAID_MODE then
+        cfg.RAID_MODE = false
+        if raidToggleCtrl then raidToggleCtrl.refresh() end
+    else
+        if cfg.FARM_MODE == "STORY_LOOP" then cfg.FARM_MODE = "INFINITE_ONLY"
+        elseif cfg.FARM_MODE == "INFINITE_ONLY" then cfg.FARM_MODE = "MANUAL"
+        else cfg.FARM_MODE = "STORY_LOOP" end
     end
-    for _, conn in ipairs(connections) do
-        pcall(function() conn:Disconnect() end)
-    end
-    table.clear(connections)
-    if gui and gui.Parent then gui:Destroy() end
-end
-
-getgenv()._NAREE_DIWA_STOP = stopAll
-btnStopScript.Activated:Connect(stopAll)
-
--- ============================================================================
--- Live Dashboard Refresh Loop (1s)
--- ============================================================================
-task.spawn(function()
-    while running and gui.Parent do
-        pcall(function()
-            local d = getData()
-            local gems = tonumber(d.gems) or 0
-            if state.startGems == nil then state.startGems = gems end
-
-            local lv = tonumber(d.level) or 1
-            local xp = tonumber(d.xp) or 0
-            local okNext, xpNeed = pcall(Meta.XpToNext, lv)
-            xpNeed = (okNext and tonumber(xpNeed) and xpNeed > 0) and xpNeed or math.max(100, lv * 350)
-
-            plrLvLbl.Text = "LV " .. tostring(lv)
-            xpValLbl.Text = string.format("%s / %s XP", tostring(math.floor(xp)), fmtShort(xpNeed))
-            local lit = math.clamp(math.floor((xp / xpNeed) * 18 + 0.5), 0, 18)
-            for i = 1, 18 do
-                xpSegs[i].BackgroundColor3 = (i <= lit) and COL.green or Color3.fromRGB(45, 58, 36)
-            end
-
-            local sc = d.scrolls or {}
-            local totalScrolls = (tonumber(sc.s) or 0) + (tonumber(sc.m) or 0) + (tonumber(sc.l) or 0)
-            local redGunCount = 0
-            for _, g in pairs(d.gear or {}) do
-                if type(g) == "table" and g.t == "eq_rd_maw" then redGunCount += 1 end
-            end
-
-            resValueLabels.gems.Text   = fmtShort(gems)
-            resValueLabels.ore.Text    = fmtShort(d.ore or 0)
-            resValueLabels.crest.Text  = fmtShort(d.crestTokens or 0)
-            resValueLabels.scroll.Text = tostring(totalScrolls)
-            resValueLabels.eggs.Text   = tostring(d.petEggs or 0)
-            resValueLabels.redgun.Text = tostring(redGunCount)
-
-            local bestW = tonumber(d.best) or 1
-            local curW = tonumber(d.wave) or 1
-            local pwr = Meta.TeamPower(d) or 0
-
-            if cfg.RAID_MODE then
-                modeTitleLbl.Text = string.format("RAID: %s (%s)", string.upper(getRaidBossName(cfg.RAID_BOSS)), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
-            elseif cfg.FARM_MODE == "MANUAL" then
-                modeTitleLbl.Text = "MANUAL MODE (เลือกฟาร์มเอง)"
-            elseif state.battleMode == "story" then
-                modeTitleLbl.Text = "STORY AUTO-NEXT (STAGE " .. tostring(state.currentStage or "?") .. ")"
-            else
-                modeTitleLbl.Text = "INFINITE MODE"
-            end
-
-            bestWaveLbl.Text = "BEST WAVE " .. tostring(bestW)
-            curWaveLbl.Text  = "WAVE " .. tostring(curW)
-            teamPwrLbl.Text  = "PWR " .. fmtShort(pwr)
-            bestWShortLbl.Text = "BEST W" .. tostring(bestW)
-
-            -- 13 Story Chapters bar
-            local nextStg = Story.Next(d, 1) or 1
-            local curChap = math.clamp(math.ceil(nextStg / (Story.PerChapter or 5)), 1, 13)
-            for i = 1, 13 do
-                local firstOfChap = (i - 1) * (Story.PerChapter or 5) + 1
-                local lastOfChap = i * (Story.PerChapter or 5)
-                local chapDone = (tonumber(d.story and d.story[lastOfChap]) or 0) > 0
-                local chapStarted = (tonumber(d.story and d.story[firstOfChap]) or 0) > 0 or i == curChap
-                chapBlocks[i].BackgroundColor3 = chapDone and COL.green or (chapStarted and COL.orange or Color3.fromRGB(52, 54, 66))
-            end
-
-            -- Mythic, Soul King & Taiyaki status line
-            local okMeal, activeMeal, mealLeft = pcall(Ramen.Meal, d)
-            local taiyakiStr = ""
-            if okMeal and type(activeMeal) == "table" and (tonumber(mealLeft) or 0) > 0 then
-                local tFmt = (Ramen.TimeText and Ramen.TimeText(mealLeft)) or fmtClock(mealLeft)
-                taiyakiStr = string.format("%s %s  |  ", string.upper(activeMeal.id == "taiyaki" and "TAIYAKI" or tostring(activeMeal.name or "FOOD")), tFmt)
-            end
-            local skPart = cfg.AUTO_ROLL_SOULKING
-                and string.format("  |  SK %d/%d", countTotalSoulKings(d), tonumber(cfg.TARGET_SOULKING) or 1)
-                or ""
-            mythicStatusLbl.Text = string.format("%sMYTHIC %d/%d%s", taiyakiStr, countOwnedMythics(d), tonumber(cfg.TARGET_MYTHICS) or 4, skPart)
-
-            -- Team 4 Fighters + 1 Pet
-            local team = d.team or {}
-            for i = 1, 4 do
-                local fid = team[i]
-                local def = fid and Defs.Chars[fid]
-                if fid and def then
-                    local uLv = Defs.LevelOf(d, fid) or 1
-                    local uCap = maxLevelOf(d, fid)
-                    local stars = tonumber(d.owned and d.owned[fid]) or 0
-                    local isEvo = (d.evo and d.evo[fid] == true)
-                    teamCards[i].name.Text = string.upper(def.name or fid)
-                    teamCards[i].mid.Text  = string.format("%d/%d", uLv, uCap)
-                    teamCards[i].bot.Text  = string.format("S%d%s", stars, isEvo and " EVO" or "")
-                else
-                    teamCards[i].name.Text = "-"
-                    teamCards[i].mid.Text  = "0/60"
-                    teamCards[i].bot.Text  = "S0"
-                end
-            end
-
-            local eqPet = d.petId and d.petBag and d.petBag[d.petId]
-            if eqPet and Pets.Defs and Pets.Defs[eqPet.k] then
-                teamCards[5].name.Text = string.upper(Pets.Defs[eqPet.k].name)
-                teamCards[5].mid.Text  = "PET"
-                teamCards[5].bot.Text  = "S" .. tostring(eqPet.st or 0)
-            else
-                teamCards[5].name.Text = "NO PET"
-                teamCards[5].mid.Text  = "PET"
-                teamCards[5].bot.Text  = "S0"
-            end
-
-            doingValLbl.Text  = state.nowDoing
-            doingTimeLbl.Text = "for " .. tostring(math.floor(os.clock() - state.nowDoingAt)) .. "s"
-
-            local elapsed = math.max(1, os.clock() - state.startTime)
-            local gained = math.max(0, gems - (state.startGems or gems))
-            local perHr = (gained / elapsed) * 3600
-            timeValLbl.Text = "TIME " .. fmtClock(elapsed)
-            gemDiffLbl.Text = "+" .. fmtShort(gained) .. " GEM"
-            wlValLbl.Text   = string.format("W %d   L %d", state.wins, state.losses)
-            gemRateLbl.Text = string.format("%s gem/hr  -  run %s", fmtShort(perHr), fmtClock(os.clock() - state.runStartTime))
-        end)
-        task.wait(1)
-    end
+    if cfg.FARM_MODE ~= "STORY_LOOP" then setStoryAutoNext(false) end
+    if refreshFarmModeUI then refreshFarmModeUI() end
+    saveConfig()
 end)
 
--- ============================================================================
--- MyRam Multi-Instance Dashboard Telemetry Reporter (127.0.0.1:27968)
--- ============================================================================
-local httpReq = request or http_request or (syn and syn.request) or (http and http.request)
-local function collectRareUnitsForTelemetry(d)
-    local out = {}
-    local seen = {}
-    local keys = Defs.CharKeys or {}
-    local function checkChar(id)
-        if not id or seen[id] then return end
-        local def = Defs.Chars and Defs.Chars[id]
-        local stack = Pets.SecretStack and Pets.SecretStack(id)
-        local rar = Defs.RarityOf and Defs.RarityOf(id)
-        local rName = tostring(rar and rar.name or "")
-        local isDivine = (Defs.Divine and Defs.Divine.keys and table.find(Defs.Divine.keys, id) ~= nil)
-            or (Defs.LiveDivines and Defs.LiveDivines[id] == true)
-            or string.lower(rName) == "divine"
-        local isSecret = (Defs.Secret and Defs.Secret.keys and table.find(Defs.Secret.keys, id) ~= nil)
-            or (Defs.IsSecret and Defs.IsSecret(id) == true)
-            or string.lower(rName) == "secret"
-            or (stack ~= nil and not isDivine)
-        if not isDivine and not isSecret then return end
-
-        seen[id] = true
-        local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
-        local isOwned = (d.owned and d.owned[id] ~= nil)
-        local stars = isOwned and (tonumber(d.owned[id]) or 0) or 0
-        local isEvo = (d.evo and d.evo[id] == true) or false
-        local dispName = string.upper(tostring((stack and stack.name) or (def and def.name) or id))
-        local assetStr = Assets.Id((def and def.sprite) or id) or ""
-
-        table.insert(out, {
-            id = id,
-            name = dispName,
-            tier = isDivine and "DIVINE" or "SECRET",
-            assetId = assetStr,
-            tradeable = tradeCount,
-            owned = isOwned and 1 or 0,
-            stars = stars,
-            evo = isEvo,
-        })
-    end
-
-    for _, id in ipairs(keys) do checkChar(id) end
-    for id in pairs(Defs.Chars or {}) do checkChar(id) end
-    return out
-end
-
-local wsConnect = (type(WebSocket) == "table" and WebSocket.connect)
-    or (type(syn) == "table" and type(syn.websocket) == "table" and syn.websocket.connect)
-
-if type(wsConnect) == "function" or type(httpReq) == "function" then
-    task.spawn(function()
-        while running do
-            pcall(function()
-                local d = getData()
-                local gems = tonumber(d.gems) or 0
-                if state.startGems == nil then state.startGems = gems end
-                local elapsed = math.max(1, os.clock() - state.startTime)
-                local gained = math.max(0, gems - (state.startGems or gems))
-                local perHr = math.floor((gained / elapsed) * 3600)
-
-                local act
-                if cfg.RAID_MODE then
-                    act = string.format("RAID: %s (%s)", getRaidBossName(cfg.RAID_BOSS), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
-                elseif state.battleMode == "story" then
-                    act = "STORY #" .. tostring(state.currentStage or "?")
-                else
-                    act = "INFINITE W" .. tostring(tonumber(d.wave) or 1)
-                end
-
-                local body = HttpService:JSONEncode({
-                    gameKey = "anime_pixel_legends",
-                    gameName = "Anime Pixel Legends",
-                    placeId = game.PlaceId,
-                    userId = LocalPlayer.UserId,
-                    username = LocalPlayer.Name,
-                    currency = gems,
-                    currencyName = "เพชร (Gems)",
-                    currencyPerHour = perHr,
-                    level = tonumber(d.level) or 1,
-                    activity = act,
-                    units = collectRareUnitsForTelemetry(d),
-                })
-
-                if type(wsConnect) == "function" then
-                    if not telemetryWs then
-                        local okWs, sock = pcall(wsConnect, "ws://localhost:27968/ws")
-                        if okWs and sock then
-                            telemetryWs = sock
-                            pcall(function()
-                                sock.OnClose:Connect(function()
-                                    if telemetryWs == sock then telemetryWs = nil end
-                                end)
-                            end)
-                        end
-                    end
-                    if telemetryWs then
-                        local okSend = pcall(function() telemetryWs:Send(body) end)
-                        if not okSend then
-                            pcall(function() telemetryWs:Close() end)
-                            telemetryWs = nil
-                        end
-                    elseif type(httpReq) == "function" then
-                        httpReq({
-                            Url = "http://localhost:27968/api/telemetry",
-                            Method = "POST",
-                            Headers = { ["Content-Type"] = "application/json" },
-                            Body = body,
-                        })
-                    end
-                elseif type(httpReq) == "function" then
-                    httpReq({
-                        Url = "http://localhost:27968/api/telemetry",
-                        Method = "POST",
-                        Headers = { ["Content-Type"] = "application/json" },
-                        Body = body,
-                    })
-                end
-            end)
-            task.wait(5)
-        end
-    end)
-end
-
--- ============================================================================
--- Main Automation Loop (All Mechanics)
--- ============================================================================
-task.spawn(function()
-    while running do
-        if not cfg.PAUSED then
-            pcall(stepSkipTutorial)   -- 0A. Skip Tutorial + claim free x10 + bonus gems
-            pcall(stepAutoCodes)      -- 0B. Auto Redeem Codes (re-checks when level rises)
-            pcall(stepAutoClaims)     -- 0C. Auto Claim Daily / Quests / Achievements / Index
-            pcall(stepAutoTaiyaki)    -- 0D. Auto Cook & Eat Taiyaki (+10% gems) up to 5h stack
-            pcall(stepAutoSummon)     -- 5.  10x/50x Mythic & Soul King Summon with custom gem limits
-            pcall(stepAutoDupe)       -- 4.  Upgrade duplicates immediately
-            pcall(stepAutoTeam)       -- 1.  Build 2F / 1S / 1H team (focus + highest rarity)
-            pcall(stepAutoScrolls)    -- 2.  Use XP scrolls on active team
-            pcall(stepAutoAwaken)     -- 3.  Awaken immediately when ready
-            pcall(stepAutoGear)       -- 8A. Equip best gear + upgrade team gear
-            pcall(stepAutoSellGear)   -- 8B. Auto sell unequipped/unlocked gear by Rarity + Grade
-            pcall(stepBattleModes)    -- 6&7. Standalone Raid OR Story Auto-Next <-> Infinite loop
-        end
-        task.wait(1.5)
-    end
-end)
