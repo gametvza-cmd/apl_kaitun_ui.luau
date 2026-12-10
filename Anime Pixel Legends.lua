@@ -2,6 +2,15 @@
 repeat task.wait() until game:IsLoaded()
 
 local DEFAULT_CONFIG = {
+    -- ระบบเริ่มต้น / โค้ด / เคลมรางวัลอัตโนมัติ
+    AUTO_SKIP_TUTORIAL = true,
+    AUTO_REDEEM_CODES = true,
+    CUSTOM_CODES = "",
+    AUTO_CLAIM_DAILY = true,
+    AUTO_CLAIM_QUESTS = true,
+    AUTO_CLAIM_ACHIEVEMENTS = true,
+    AUTO_CLAIM_INDEX = true,
+
     -- 1. จัดทีม 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
     AUTO_TEAM = true,
 
@@ -14,10 +23,18 @@ local DEFAULT_CONFIG = {
     -- 4. ได้ตัวซ้ำอัปเกรดดาว (Dupe) ทันที
     AUTO_DUPE = true,
 
-    -- 5. สุ่มเพชรหา Mythic (เพชรห้ามต่ำกว่า 20,000 + เลือกจำนวน Mythic เป้าหมายได้)
+    -- 5. ระบบสุ่มตัวละคร (เลือก 10x / 50x + Mythic + Soul King / Divine)
+    ROLL_BATCH = 10,               -- 10 หรือ 50 (10x / 50x)
+
     AUTO_ROLL_MYTHIC = true,
-    MIN_GEMS_KEEP = 20000,
-    TARGET_MYTHICS = 4,
+    MIN_GEMS_KEEP = 20000,         -- เพชรขั้นต่ำที่เก็บไว้ (เลือกใส่จำนวนได้เอง)
+    MYTHIC_CONTINUE_GEMS = 21000,  -- มีเพชรเกินจำนวนนี้ให้สุ่ม Mythic ต่อ
+    TARGET_MYTHICS = 4,            -- ได้ Mythic กี่ตัวแล้วหยุดสุ่ม
+
+    AUTO_ROLL_SOULKING = false,    -- เปิด/ปิด สุ่มหา Soul King (Divine)
+    SOULKING_START_GEMS = 100000,  -- ต้องมีเพชรถึงเท่าไหร่ถึงเริ่มสุ่ม Soul King
+    SOULKING_CONTINUE_GEMS = 20000,-- มีเพชรเกินจำนวนนี้ให้สุ่มต่อ (เก็บขั้นต่ำ)
+    TARGET_SOULKING = 1,           -- สุ่มได้ Soul King กี่ตัวแล้วหยุด
 
     -- 6. ลง Story อัตโนมัติ <-> Infinite ตาม Recommended Power (หรือเลือกฟาร์มแต่ Infinite / ปิดเลือกเอง)
     FARM_MODE = "STORY_LOOP", -- "STORY_LOOP" | "INFINITE_ONLY" | "MANUAL"
@@ -27,15 +44,35 @@ local DEFAULT_CONFIG = {
     RAID_BOSS = "raid_gun",   -- raid_gun | rb_golem | rb_twin | rb_void | rb_skull | rb_flame | rb_frost | sb_gold
     RAID_DIFF = 1,            -- 1 = NORMAL, 2 = NIGHTMARE, 3 = ABYSS
 
-    -- 8. ใส่ Gear ดีที่สุดให้ทีมเสมอ + อัปเกรด Gear ในทีม
+    -- 8. ใส่ Gear ดีที่สุดให้ทีมเสมอ + อัปเกรด Gear + ขาย Gear อัตโนมัติตาม Rarity & Grade
     AUTO_GEAR = true,
     AUTO_GEAR_UPGRADE = true,
+    AUTO_SELL_GEAR = false,
+    SELL_RARITIES = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = false, ["5"] = false, ["6"] = false },
+    SELL_GRADES = { D = true, C = true, B = true, A = false, S = false, X = false },
+
+    -- อาหาร Taiyaki (+10% Gems) สะสมบัฟสูงสุด 5 ชั่วโมง (หมด/ลดแล้วทำเพิ่มอัตโนมัติ)
+    AUTO_TAIYAKI = true,
 }
+
+local function cloneTable(t)
+    local c = {}
+    for k, v in pairs(t) do
+        c[k] = type(v) == "table" and cloneTable(v) or v
+    end
+    return c
+end
 
 getgenv().NAREE_CONFIG = getgenv().NAREE_CONFIG or {}
 local cfg = getgenv().NAREE_CONFIG
 for k, v in pairs(DEFAULT_CONFIG) do
-    if cfg[k] == nil then cfg[k] = v end
+    if cfg[k] == nil then
+        cfg[k] = type(v) == "table" and cloneTable(v) or v
+    elseif type(v) == "table" and type(cfg[k]) == "table" then
+        for sk, sv in pairs(v) do
+            if cfg[k][sk] == nil then cfg[k][sk] = sv end
+        end
+    end
 end
 
 if getgenv()._NAREE_DIWA_STOP then
@@ -65,6 +102,8 @@ local Ramen = require(Shared:WaitForChild("Ramen"))
 local Balance = require(Shared:WaitForChild("Balance"))
 local UI = require(Client:WaitForChild("UI"))
 local StoryUI = require(Client:WaitForChild("StoryUI"))
+local BannerUI = require(Client:WaitForChild("BannerUI"))
+local TutorialUI = require(Client:WaitForChild("TutorialUI"))
 local Assets = require(Client:WaitForChild("Assets"))
 local UIKit = require(Client:WaitForChild("UIKit"))
 local PetsUI = require(Client:WaitForChild("PetsUI"))
@@ -77,7 +116,18 @@ pcall(function()
         if type(decoded) == "table" then
             for k, v in pairs(decoded) do
                 if DEFAULT_CONFIG[k] ~= nil and type(v) == type(DEFAULT_CONFIG[k]) then
-                    cfg[k] = v
+                    if type(v) == "table" then
+                        cfg[k] = cfg[k] or {}
+                        for sk, sv in pairs(DEFAULT_CONFIG[k]) do
+                            if type(v[sk]) == type(sv) then
+                                cfg[k][sk] = v[sk]
+                            elseif cfg[k][sk] == nil then
+                                cfg[k][sk] = sv
+                            end
+                        end
+                    else
+                        cfg[k] = v
+                    end
                 end
             end
         end
@@ -118,6 +168,15 @@ local state = {
     blockedPower = 0,
     lastStoryStartAt = 0,
     lastRollAt = 0,
+    rollingMythicBurst = false,
+    rollingSoulKingBurst = false,
+    lastClaimAt = 0,
+    lastCodeCheckAt = 0,
+    lastTaiyakiAt = 0,
+    lastSellGearAt = 0,
+    groupClaimTried = false,
+    doneCodes = {},
+    codeTriedLevel = {},
     page = "main",           -- "main" | "items" | "settings"
     invTab = "ITEMS",        -- "ITEMS" | "CHARS" | "GEAR" | "PETS"
     minimized = false,
@@ -170,7 +229,15 @@ local function fmtClock(sec)
     return string.format("%02d:%02d:%02d", h, m, s)
 end
 
--- Anti-AFK
+-- Anti-AFK (disable Roblox 20-minute idle disconnect + VirtualUser fallback)
+pcall(function()
+    local gc = getconnections or get_signal_cons
+    if type(gc) == "function" then
+        for _, c in pairs(gc(LocalPlayer.Idled)) do
+            if c.Disable then c:Disable() elseif c.Disconnect then c:Disconnect() end
+        end
+    end
+end)
 table.insert(connections, LocalPlayer.Idled:Connect(function()
     pcall(function()
         VirtualUser:CaptureController()
@@ -560,6 +627,210 @@ end
 -- ============================================================================
 -- 5. Auto Roll Gems for Mythic (Gems never < 20,000 + Stop at Target Mythics)
 -- ============================================================================
+-- ============================================================================
+-- 0A. Skip Tutorial, Auto Redeem Codes & Auto Claim (Daily / Quests / Achievements / Index)
+-- ============================================================================
+local BUILTIN_CODES = {
+    "40KCCU",
+    "50KCCU",
+    "100KCCU",
+    "150KCCU",
+    "200KCCU",
+    "250KCCU",
+    "300KCCU",
+    "310KCCU",
+    "350KCCU",
+    "400KCCU",
+}
+
+local function stepSkipTutorial()
+    if not cfg.AUTO_SKIP_TUTORIAL then return end
+    local d = getData()
+    local tut = tonumber(d.tut)
+    if tut == nil or tut >= 2 then return end
+
+    if tut == 0 then
+        setDoing("skipping tutorial (claiming free x10)")
+        invoke("Tutorial", "pull")
+        task.wait(0.3)
+    end
+
+    setDoing("finishing tutorial (+500 bonus gems)")
+    invoke("Tutorial", "done")
+    pcall(function()
+        if TutorialUI and type(TutorialUI.Skip) == "function" then TutorialUI.Skip() end
+        if TutorialUI and type(TutorialUI.OnData) == "function" then TutorialUI.OnData(getData()) end
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if pg then
+            for _, desc in ipairs(pg:GetDescendants()) do
+                if desc.Name == "Tutorial" and desc:IsA("GuiObject") then
+                    desc.Visible = false
+                end
+            end
+        end
+    end)
+    task.wait(0.25)
+end
+
+local function buildCodeList()
+    local list = {}
+    local seen = {}
+    local function addCode(raw)
+        local c = string.upper((tostring(raw or ""):gsub("%s+", "")))
+        if #c >= 2 and not seen[c] then
+            seen[c] = true
+            table.insert(list, c)
+        end
+    end
+    for _, c in ipairs(BUILTIN_CODES) do addCode(c) end
+    for token in tostring(cfg.CUSTOM_CODES or ""):gmatch("[^,%s;]+") do
+        addCode(token)
+    end
+    return list
+end
+
+local function stepAutoCodes(forceRetry)
+    if not cfg.AUTO_REDEEM_CODES and not forceRetry then return end
+    if not forceRetry and (os.clock() - state.lastCodeCheckAt < 10) then return end
+    state.lastCodeCheckAt = os.clock()
+
+    local d = getData()
+    local lv = tonumber(d.level) or 1
+    local usedTable = type(d.codes) == "table" and d.codes or (type(d.usedCodes) == "table" and d.usedCodes or nil)
+
+    for _, code in ipairs(buildCodeList()) do
+        if usedTable and (usedTable[code] or usedTable[string.lower(code)]) then
+            state.doneCodes[code] = true
+        end
+        local prevTriedLv = state.codeTriedLevel[code]
+        if not state.doneCodes[code] and (forceRetry or prevTriedLv == nil or lv > prevTriedLv) then
+            state.codeTriedLevel[code] = lv
+            setDoing("redeeming code: " .. code)
+            local res = invoke("Code", code)
+            if res then
+                if res.ok then
+                    state.doneCodes[code] = true
+                else
+                    local msg = string.lower(tostring(res.msg or ""))
+                    -- Keep retrying later only if gated by player level; otherwise mark done
+                    if not msg:find("level", 1, true) and not msg:find("lv", 1, true) then
+                        state.doneCodes[code] = true
+                    end
+                end
+            end
+            task.wait(0.2)
+        end
+    end
+end
+
+local function stepAutoClaims()
+    if os.clock() - state.lastClaimAt < 8 then return end
+    state.lastClaimAt = os.clock()
+
+    local d = getData()
+
+    -- 1. Daily Login + Group Gift + Free Daily x10 Roll
+    if cfg.AUTO_CLAIM_DAILY then
+        local okCl, claimable = pcall(Meta.Claimable, d)
+        if okCl and type(claimable) == "table" and claimable.daily then
+            setDoing("claiming daily login gift")
+            invoke("Claim", "daily")
+            task.wait(0.2)
+            d = getData()
+        end
+
+        if not state.groupClaimTried and not d.groupGift then
+            state.groupClaimTried = true
+            invoke("Claim", "group")
+            task.wait(0.15)
+            d = getData()
+        end
+
+        pcall(function()
+            if Defs.FreeLeft and BannerUI and BannerUI.Now then
+                if Defs.FreeLeft(d, BannerUI.Now()) <= 0 then
+                    setDoing("claiming free daily x10 summon")
+                    local feat = BannerUI.FeaturedNow and BannerUI.FeaturedNow() or nil
+                    invoke("Roll", 10, nil, "free", feat, nil)
+                    task.wait(0.25)
+                    d = getData()
+                end
+            end
+        end)
+    end
+
+    -- 2. Daily Quests (Meta.Missions + Bonus)
+    if cfg.AUTO_CLAIM_QUESTS and type(Meta.Missions) == "table" then
+        local quest = type(d.quest) == "table" and d.quest or {}
+        local prog = type(quest.prog) == "table" and quest.prog or {}
+        local done = type(quest.done) == "table" and quest.done or {}
+        local allDone = (#Meta.Missions > 0)
+
+        for _, m in ipairs(Meta.Missions) do
+            local isDone = (done[m.id] == true)
+            if not isDone then
+                local cur = tonumber(prog[m.stat]) or 0
+                if cur >= (tonumber(m.goal) or math.huge) then
+                    setDoing("claiming daily quest: " .. tostring(m.id))
+                    local res = invoke("Claim", "mission", m.id)
+                    if res and res.ok then
+                        isDone = true
+                        task.wait(0.15)
+                    end
+                end
+            end
+            if not isDone then allDone = false end
+        end
+
+        if allDone and not quest.bonus then
+            setDoing("claiming daily quest bonus")
+            invoke("Claim", "bonus")
+            task.wait(0.15)
+        end
+        d = getData()
+    end
+
+    -- 3. Achievements (Meta.Achievements)
+    if cfg.AUTO_CLAIM_ACHIEVEMENTS and type(Meta.Achievements) == "table" then
+        local ms = type(d.ms) == "table" and d.ms or {}
+        for _, ach in ipairs(Meta.Achievements) do
+            if not ms[ach.id] then
+                local okP, have = pcall(Meta.MilestoneProgress, d, ach)
+                if okP and (tonumber(have) or 0) >= (tonumber(ach.goal) or math.huge) then
+                    setDoing("claiming achievement: " .. tostring(ach.id))
+                    local res = invoke("Claim", "milestone", ach.id)
+                    if res and res.ok then
+                        ms[ach.id] = true
+                        task.wait(0.12)
+                    end
+                end
+            end
+        end
+        d = getData()
+    end
+
+    -- 4. Fighter Collection Index Rewards (Meta.IndexRewards)
+    if cfg.AUTO_CLAIM_INDEX and type(Meta.IndexRewards) == "table" then
+        local ms = type(d.ms) == "table" and d.ms or {}
+        for _, idxReward in ipairs(Meta.IndexRewards) do
+            if not ms[idxReward.id] then
+                local okP, have = pcall(Meta.MilestoneProgress, d, idxReward)
+                if okP and (tonumber(have) or 0) >= (tonumber(idxReward.goal) or math.huge) then
+                    setDoing("claiming index reward: " .. tostring(idxReward.id))
+                    local res = invoke("Claim", "milestone", idxReward.id)
+                    if res and res.ok then
+                        ms[idxReward.id] = true
+                        task.wait(0.12)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- ============================================================================
+-- 5. Summon System (10x / 50x + Custom Gem Thresholds + Mythic & Soul King)
+-- ============================================================================
 local function countOwnedMythics(d)
     local count = 0
     for id in pairs(d.owned or {}) do
@@ -571,40 +842,122 @@ local function countOwnedMythics(d)
     return count
 end
 
-local function stepAutoRollMythic()
-    if not cfg.AUTO_ROLL_MYTHIC then return end
+local function countTotalSoulKings(d)
+    local stack = Pets.SecretStack and Pets.SecretStack("soulking")
+    local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
+    local ownedCount = (d.owned and d.owned["soulking"] ~= nil) and 1 or 0
+    local dupeCount = tonumber(d.dupes and d.dupes["soulking"]) or 0
+    return tradeCount + ownedCount + dupeCount
+end
+
+local function getRollCost(d, count)
+    if Defs.SummonCost then
+        local ok, c = pcall(Defs.SummonCost, d, count)
+        if ok and tonumber(c) and c > 0 then return tonumber(c) end
+    end
+    return (count == 50) and 5000 or ((count == 10) and (Defs.Roll10Cost or 1000) or (Defs.RollCost or 100))
+end
+
+local function chooseRollBatch(d, gems, minKeepFloor)
+    local preferred = (tonumber(cfg.ROLL_BATCH) == 50) and 50 or 10
+    local prefCost = getRollCost(d, preferred)
+    if gems - prefCost >= minKeepFloor then
+        return preferred, prefCost
+    end
+    if preferred == 50 then
+        local c10 = getRollCost(d, 10)
+        if gems - c10 >= minKeepFloor then
+            return 10, c10
+        end
+    end
+    return nil, nil
+end
+
+local function executeSummonRoll(batch, reasonText)
+    local waitGap = (Defs.SummonWait and Defs.SummonWait(batch)) or (batch == 50 and 2.05 or 1.05)
+    if os.clock() - state.lastRollAt < waitGap then return false end
+
+    setDoing(reasonText)
+    state.lastRollAt = os.clock()
+    local feat = (BannerUI and BannerUI.FeaturedNow and BannerUI.FeaturedNow()) or nil
+    local res = invoke("Roll", batch, nil, nil, feat, nil)
+    if res and res.ok then
+        task.wait(0.2)
+        return true
+    elseif batch == 50 then
+        -- Fallback to 10x if 50x was rejected by server
+        local res10 = invoke("Roll", 10, nil, nil, feat, nil)
+        if res10 and res10.ok then
+            task.wait(0.2)
+            return true
+        end
+    end
+    return false
+end
+
+local function stepAutoSummon()
     local d = getData()
-    local ownedMythics = countOwnedMythics(d)
-    local target = tonumber(cfg.TARGET_MYTHICS) or 4
-    if ownedMythics >= target then return end
-
     local gems = tonumber(d.gems) or 0
-    local minKeep = math.max(20000, tonumber(cfg.MIN_GEMS_KEEP) or 20000)
-    local cost10 = Defs.Roll10Cost or 1000
-    local cost1 = Defs.RollCost or 100
 
-    local batch, cost = nil, nil
-    if gems - cost10 >= minKeep then
-        batch, cost = 10, cost10
-    elseif gems - cost1 >= minKeep then
-        batch, cost = 1, cost1
+    -- A. Mythic Summon (custom MIN_GEMS_KEEP + MYTHIC_CONTINUE_GEMS + TARGET_MYTHICS)
+    if cfg.AUTO_ROLL_MYTHIC then
+        local ownedMythics = countOwnedMythics(d)
+        local targetM = math.max(1, tonumber(cfg.TARGET_MYTHICS) or 4)
+        if ownedMythics < targetM then
+            local keepFloor = math.max(0, tonumber(cfg.MIN_GEMS_KEEP) or 0)
+            local startAbove = math.max(keepFloor, tonumber(cfg.MYTHIC_CONTINUE_GEMS) or keepFloor)
+
+            if not state.rollingMythicBurst and gems >= startAbove then
+                state.rollingMythicBurst = true
+            end
+
+            if state.rollingMythicBurst then
+                local batch = chooseRollBatch(d, gems, keepFloor)
+                if batch and gems > keepFloor then
+                    executeSummonRoll(batch, string.format("rolling %dx Mythic (%d/%d | keep %s)", batch, ownedMythics, targetM, fmtShort(keepFloor)))
+                    return
+                else
+                    state.rollingMythicBurst = false
+                end
+            end
+        else
+            state.rollingMythicBurst = false
+        end
+    else
+        state.rollingMythicBurst = false
     end
 
-    if not batch then return end
+    -- B. Soul King / Divine Summon (custom SOULKING_START_GEMS + SOULKING_CONTINUE_GEMS + TARGET_SOULKING)
+    if cfg.AUTO_ROLL_SOULKING then
+        local skCount = countTotalSoulKings(d)
+        local targetSK = math.max(1, tonumber(cfg.TARGET_SOULKING) or 1)
+        if skCount < targetSK then
+            local keepFloor = math.max(0, tonumber(cfg.SOULKING_CONTINUE_GEMS) or 0)
+            local startGems = math.max(keepFloor, tonumber(cfg.SOULKING_START_GEMS) or keepFloor)
 
-    local waitGap = (Defs.SummonWait and Defs.SummonWait(batch)) or 1.1
-    if os.clock() - state.lastRollAt < waitGap then return end
+            if not state.rollingSoulKingBurst and gems >= startGems then
+                state.rollingSoulKingBurst = true
+            end
 
-    setDoing(string.format("rolling x%d for Mythic (%d/%d)", batch, ownedMythics, target))
-    state.lastRollAt = os.clock()
-    local res = invoke("Roll", batch, nil, nil, nil, nil)
-    if res and res.ok then
-        task.wait(0.25)
+            if state.rollingSoulKingBurst then
+                local batch = chooseRollBatch(d, gems, keepFloor)
+                if batch and gems > keepFloor then
+                    executeSummonRoll(batch, string.format("rolling %dx Soul King (%d/%d | >%s)", batch, skCount, targetSK, fmtShort(keepFloor)))
+                    return
+                else
+                    state.rollingSoulKingBurst = false
+                end
+            end
+        else
+            state.rollingSoulKingBurst = false
+        end
+    else
+        state.rollingSoulKingBurst = false
     end
 end
 
 -- ============================================================================
--- 8. Auto Equip Best Gear on Team + Auto Upgrade Team Gear
+-- 8. Auto Equip Best Gear + Auto Upgrade Team Gear + Auto Sell Gear + 5h Taiyaki
 -- ============================================================================
 local function scoreGear(piece)
     if type(piece) ~= "table" then return -1 end
@@ -613,6 +966,17 @@ local function scoreGear(piece)
     local r = tonumber(piece.r) or 1
     local l = tonumber(piece.l) or 0
     return (r * 1e6) + ((okP and tonumber(pwr) or 0) * 1e3) + ((okQ and tonumber(qual) or 0) * 10) + l
+end
+
+local function activeGemKeepFloor(d)
+    local floorVal = 0
+    if cfg.AUTO_ROLL_MYTHIC and countOwnedMythics(d) < (tonumber(cfg.TARGET_MYTHICS) or 4) then
+        floorVal = math.max(floorVal, tonumber(cfg.MIN_GEMS_KEEP) or 0)
+    end
+    if cfg.AUTO_ROLL_SOULKING and countTotalSoulKings(d) < (tonumber(cfg.TARGET_SOULKING) or 1) then
+        floorVal = math.max(floorVal, tonumber(cfg.SOULKING_CONTINUE_GEMS) or 0)
+    end
+    return floorVal
 end
 
 local function stepAutoGear()
@@ -642,7 +1006,6 @@ local function stepAutoGear()
                 local curWorn = (d.equip and d.equip[fid]) or {}
 
                 for slot = 1, slotsPerFighter do
-                    -- Find best unclaimed piece whose type isn't already used on this fighter
                     local best = nil
                     for _, cand in ipairs(allPieces) do
                         if not claimed[cand.id] and not usedTypes[cand.t] then
@@ -658,7 +1021,6 @@ local function stepAutoGear()
                         local curPiece = curId and gearBag[curId]
                         local curScore = curPiece and scoreGear(curPiece) or -1
 
-                        -- Only swap if empty, different & strictly better, or duplicate type conflict
                         if curId ~= best.id and best.score > curScore then
                             setDoing(string.format("equipping best gear on %s (slot %d)", fid, slot))
                             local res = invoke("Gear", "equip", fid, slot, best.id)
@@ -679,9 +1041,7 @@ local function stepAutoGear()
         d = getData()
         gearBag = d.gear or {}
         local maxLv = Meta.GearMaxLevel or 5
-        local minGemFloor = (cfg.AUTO_ROLL_MYTHIC and countOwnedMythics(d) < (tonumber(cfg.TARGET_MYTHICS) or 4))
-            and math.max(20000, tonumber(cfg.MIN_GEMS_KEEP) or 20000)
-            or 0
+        local minGemFloor = activeGemKeepFloor(d)
 
         for _, fid in ipairs(d.team or {}) do
             local worn = d.equip and d.equip[fid]
@@ -708,6 +1068,109 @@ local function stepAutoGear()
                     end
                 end
             end
+        end
+    end
+end
+
+local function stepAutoSellGear()
+    if not cfg.AUTO_SELL_GEAR then return end
+    if os.clock() - state.lastSellGearAt < 4 then return end
+    state.lastSellGearAt = os.clock()
+
+    local d = getData()
+    local gearBag = d.gear
+    if type(gearBag) ~= "table" then return end
+
+    local rarMap = type(cfg.SELL_RARITIES) == "table" and cfg.SELL_RARITIES or {}
+    local grdMap = type(cfg.SELL_GRADES) == "table" and cfg.SELL_GRADES or {}
+
+    local toSell = {}
+    for gid, piece in pairs(gearBag) do
+        if type(piece) == "table" and not piece.lk then
+            local okW, wearer = pcall(Meta.Wearer, d, gid)
+            local isWorn = okW and wearer ~= nil
+            if not isWorn then
+                local rKey = tostring(tonumber(piece.r) or 1)
+                if rarMap[rKey] == true then
+                    local okG, gInfo = pcall(Equip.Grade, piece)
+                    local gId = tostring((okG and gInfo and gInfo.id) or "D")
+                    if grdMap[gId] == true then
+                        table.insert(toSell, gid)
+                    end
+                end
+            end
+        end
+    end
+
+    if #toSell > 0 then
+        setDoing(string.format("auto selling %d gear pieces", #toSell))
+        invoke("Gear", "salvagemany", toSell)
+        task.wait(0.2)
+    end
+end
+
+local function stepAutoTaiyaki()
+    if not cfg.AUTO_TAIYAKI then return end
+    if os.clock() - state.lastTaiyakiAt < 6 then return end
+    state.lastTaiyakiAt = os.clock()
+
+    local d = getData()
+    local maxTime = tonumber(Ramen.MaxTime) or 18000 -- 5 hours (18,000s)
+    local dur = tonumber(Ramen.Duration) or 3600     -- 1 hour per Taiyaki (3,600s)
+    local topUpThreshold = maxTime - dur             -- 14,400s (4h): whenever <= 4h, +1 Taiyaki stacks cleanly up to 5h!
+
+    local okM, curMeal, leftSec = pcall(Ramen.Meal, d)
+    if not okM then curMeal, leftSec = nil, 0 end
+    leftSec = tonumber(leftSec) or 0
+
+    local isTaiyaki = (type(curMeal) == "table" and curMeal.id == "taiyaki")
+    -- If Cosmic Parfait (+25% gems) is currently active, let it run until it finishes rather than overwriting a stronger gem buff
+    if type(curMeal) == "table" and curMeal.id == "parfait" and leftSec > 0 then
+        return
+    end
+
+    if isTaiyaki and leftSec > topUpThreshold then
+        return -- Already stacked > 4h (up to 5h)
+    end
+
+    local slotsNeeded = isTaiyaki and math.max(1, math.floor((maxTime - leftSec) / dur)) or math.floor(maxTime / dur)
+    local inBag = (Ramen.Food and Ramen.Food(d, "taiyaki")) or 0
+
+    if inBag < slotsNeeded and Ramen.MaxCook then
+        local canCook = tonumber(Ramen.MaxCook(d, "taiyaki")) or 0
+        if canCook > 0 then
+            local cookQty = math.min(canCook, slotsNeeded - inBag)
+            if cookQty > 0 then
+                setDoing(string.format("cooking %dx Taiyaki (+10%% gems)", cookQty))
+                local res = invoke("Ramen", "cook", "taiyaki", cookQty)
+                if res and res.ok then
+                    task.wait(0.25)
+                    d = getData()
+                    inBag = (Ramen.Food and Ramen.Food(d, "taiyaki")) or 0
+                end
+            end
+        end
+    end
+
+    -- Eat Taiyaki repeatedly until stacked to 5 hours (or bag runs out)
+    local guard = 0
+    while running and cfg.AUTO_TAIYAKI and inBag > 0 and guard < 6 do
+        guard += 1
+        okM, curMeal, leftSec = pcall(Ramen.Meal, d)
+        leftSec = (okM and tonumber(leftSec)) or 0
+        isTaiyaki = (okM and type(curMeal) == "table" and curMeal.id == "taiyaki")
+        if isTaiyaki and leftSec > topUpThreshold then
+            break
+        end
+        local needReplace = (okM and type(curMeal) == "table" and curMeal.id ~= "taiyaki" and leftSec > 0)
+        setDoing(string.format("eating Taiyaki -> stack 5h (%s)", Ramen.TimeText and Ramen.TimeText(leftSec) or tostring(leftSec)))
+        local res = invoke("Ramen", "eat", "taiyaki", needReplace)
+        if res and res.ok then
+            task.wait(0.25)
+            d = getData()
+            inBag = (Ramen.Food and Ramen.Food(d, "taiyaki")) or 0
+        else
+            break
         end
     end
 end
@@ -1262,9 +1725,9 @@ local teamHdrLbl = mkLabel(mainPage, "TEAM", 13, COL.gold, Enum.TextXAlignment.L
 teamHdrLbl.Size = UDim2.fromOffset(120, 18)
 teamHdrLbl.Position = UDim2.fromOffset(2, 262)
 
-local mythicStatusLbl = mkLabel(mainPage, "MYTHIC 0/4", 12, COL.pink, Enum.TextXAlignment.Right)
-mythicStatusLbl.Size = UDim2.fromOffset(180, 18)
-mythicStatusLbl.Position = UDim2.new(1, -182, 0, 262)
+local mythicStatusLbl = mkLabel(mainPage, "MYTHIC 0/4", 11, COL.pink, Enum.TextXAlignment.Right)
+mythicStatusLbl.Size = UDim2.fromOffset(360, 18)
+mythicStatusLbl.Position = UDim2.new(1, -362, 0, 262)
 
 local teamRow = mk("Frame", {
     Size = UDim2.new(1, 0, 0, 74),
@@ -1759,6 +2222,191 @@ local function addToggleRow(cfgKey, labelText, onChange)
     return { row = row, val = val, refresh = refresh }
 end
 
+local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
+    local row = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 34),
+        BackgroundColor3 = COL.panel,
+        BorderSizePixel = 0,
+        LayoutOrder = nextOrder(),
+    }, setListScroll)
+    addStroke(row, COL.border, 1)
+
+    local lbl = mkLabel(row, labelText, 11, COL.white, Enum.TextXAlignment.Left)
+    lbl.Size = UDim2.new(1, -138, 1, 0)
+    lbl.Position = UDim2.fromOffset(10, 0)
+
+    local boxBg = mk("Frame", {
+        Size = UDim2.fromOffset(118, 24),
+        Position = UDim2.new(1, -124, 0.5, -12),
+        BackgroundColor3 = COL.bg,
+        BorderSizePixel = 0,
+    }, row)
+    addStroke(boxBg, accentCol or COL.gold, 1)
+
+    local tb = mk("TextBox", {
+        Size = UDim2.new(1, -10, 1, 0),
+        Position = UDim2.fromOffset(5, 0),
+        BackgroundTransparency = 1,
+        Text = tostring(math.floor(tonumber(cfg[cfgKey]) or 0)),
+        PlaceholderText = "พิมพ์ตัวเลข...",
+        ClearTextOnFocus = false,
+        Font = PIXEL_FONT,
+        TextSize = 13,
+        TextColor3 = accentCol or COL.gold,
+        PlaceholderColor3 = COL.dim,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        ZIndex = boxBg.ZIndex + 2,
+    }, boxBg)
+
+    tb.FocusLost:Connect(function()
+        local raw = tostring(tb.Text or ""):gsub("[^%d]", "")
+        local n = tonumber(raw)
+        if n == nil then
+            n = tonumber(cfg[cfgKey]) or minVal
+        end
+        n = math.clamp(math.floor(n), minVal, maxVal)
+        cfg[cfgKey] = n
+        tb.Text = tostring(n)
+        saveConfig()
+    end)
+
+    return tb
+end
+
+local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
+    local row = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 34),
+        BackgroundColor3 = COL.panel,
+        BorderSizePixel = 0,
+        LayoutOrder = nextOrder(),
+    }, setListScroll)
+    addStroke(row, COL.border, 1)
+
+    local lbl = mkLabel(row, labelText, 11, COL.white, Enum.TextXAlignment.Left)
+    lbl.Size = UDim2.new(1, -142, 1, 0)
+    lbl.Position = UDim2.fromOffset(10, 0)
+
+    local bMinus = mkButton(row, {
+        Size = UDim2.fromOffset(26, 24),
+        Position = UDim2.new(1, -128, 0.5, -12),
+        BackgroundColor3 = COL.grey,
+        Text = "-",
+        TextSize = 15,
+        TextColor3 = COL.white,
+        BorderSizePixel = 0,
+    })
+
+    local boxBg = mk("Frame", {
+        Size = UDim2.fromOffset(62, 24),
+        Position = UDim2.new(1, -98, 0.5, -12),
+        BackgroundColor3 = COL.bg,
+        BorderSizePixel = 0,
+    }, row)
+    addStroke(boxBg, COL.border, 1)
+
+    local tb = mk("TextBox", {
+        Size = UDim2.new(1, -6, 1, 0),
+        Position = UDim2.fromOffset(3, 0),
+        BackgroundTransparency = 1,
+        Text = tostring(math.floor(tonumber(cfg[cfgKey]) or minVal)),
+        ClearTextOnFocus = false,
+        Font = PIXEL_FONT,
+        TextSize = 13,
+        TextColor3 = accentCol or COL.gold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        ZIndex = boxBg.ZIndex + 2,
+    }, boxBg)
+
+    local bPlus = mkButton(row, {
+        Size = UDim2.fromOffset(26, 24),
+        Position = UDim2.new(1, -32, 0.5, -12),
+        BackgroundColor3 = COL.grey,
+        Text = "+",
+        TextSize = 15,
+        TextColor3 = COL.white,
+        BorderSizePixel = 0,
+    })
+
+    local function applyVal(v)
+        v = math.clamp(math.floor(tonumber(v) or minVal), minVal, maxVal)
+        cfg[cfgKey] = v
+        tb.Text = tostring(v)
+        saveConfig()
+    end
+
+    bMinus.Activated:Connect(function() applyVal((tonumber(cfg[cfgKey]) or minVal) - 1) end)
+    bPlus.Activated:Connect(function() applyVal((tonumber(cfg[cfgKey]) or minVal) + 1) end)
+    tb.FocusLost:Connect(function()
+        local raw = tostring(tb.Text or ""):gsub("[^%d]", "")
+        applyVal(tonumber(raw) or cfg[cfgKey])
+    end)
+end
+
+-- Section 0: Tutorial, Codes, Claims & Taiyaki 5h Buff
+addSectionHeader("TUTORIAL / CODES / AUTO CLAIM / TAIYAKI 5H", COL.green)
+addToggleRow("AUTO_SKIP_TUTORIAL", "ข้าม Tutorial + รับฟรี 10 โรลแรก")
+addToggleRow("AUTO_REDEEM_CODES", "ใส่ Code อัตโนมัติ (เช็กซ้ำเมื่อเลเวลถึง)")
+
+do
+    local row = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 36),
+        BackgroundColor3 = COL.panel,
+        BorderSizePixel = 0,
+        LayoutOrder = nextOrder(),
+    }, setListScroll)
+    addStroke(row, COL.border, 1)
+
+    local boxBg = mk("Frame", {
+        Size = UDim2.new(1, -104, 0, 26),
+        Position = UDim2.fromOffset(8, 5),
+        BackgroundColor3 = COL.bg,
+        BorderSizePixel = 0,
+    }, row)
+    addStroke(boxBg, COL.border, 1)
+
+    local codeTb = mk("TextBox", {
+        Size = UDim2.new(1, -12, 1, 0),
+        Position = UDim2.fromOffset(6, 0),
+        BackgroundTransparency = 1,
+        Text = tostring(cfg.CUSTOM_CODES or ""),
+        PlaceholderText = "ใส่โค้ดเพิ่มเอง (คั่นด้วย , ) ...",
+        ClearTextOnFocus = false,
+        Font = PIXEL_FONT,
+        TextSize = 11,
+        TextColor3 = COL.white,
+        PlaceholderColor3 = COL.dim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = boxBg.ZIndex + 2,
+    }, boxBg)
+
+    local btnRedeemNow = mkButton(row, {
+        Size = UDim2.fromOffset(84, 26),
+        Position = UDim2.new(1, -90, 0, 5),
+        BackgroundColor3 = COL.green,
+        Text = "ใส่โค้ดเลย",
+        TextSize = 11,
+        TextColor3 = COL.white,
+        BorderSizePixel = 0,
+    })
+    addStroke(btnRedeemNow, COL.border, 1)
+
+    codeTb.FocusLost:Connect(function()
+        cfg.CUSTOM_CODES = tostring(codeTb.Text or "")
+        saveConfig()
+    end)
+    btnRedeemNow.Activated:Connect(function()
+        cfg.CUSTOM_CODES = tostring(codeTb.Text or "")
+        saveConfig()
+        task.spawn(function() pcall(stepAutoCodes, true) end)
+    end)
+end
+
+addToggleRow("AUTO_CLAIM_DAILY", "เคลม Daily Login + สุ่มฟรีรายวัน")
+addToggleRow("AUTO_CLAIM_QUESTS", "เคลม Daily Quests + โบนัสเควสต์")
+addToggleRow("AUTO_CLAIM_ACHIEVEMENTS", "เคลม Achievements อัตโนมัติ")
+addToggleRow("AUTO_CLAIM_INDEX", "เคลมรางวัลสะสมตัวละคร (Index)")
+addToggleRow("AUTO_TAIYAKI", "ทำ + กิน Taiyaki (+10% เพชร) สะสมบัฟ 5 ชม.")
+
 -- Section: Team, Progression & Gear (1-4, 8)
 addSectionHeader("TEAM / UPGRADE / GEAR (ข้อ 1-4, 8)", COL.gold)
 addToggleRow("AUTO_TEAM", "1. จัดทีม 2F / 1S / 1H + ตัว Focus")
@@ -1768,57 +2416,149 @@ addToggleRow("AUTO_DUPE", "4. ได้ตัวซ้ำอัปดาว (Dup
 addToggleRow("AUTO_GEAR", "8. ใส่ Gear ดีที่สุดให้ทีมเสมอ")
 addToggleRow("AUTO_GEAR_UPGRADE", "8. อัปเกรด Gear ตัวในทีมอัตโนมัติ")
 
--- Section: Mythic Summon (5)
-addSectionHeader("MYTHIC SUMMON - เก็บเพชร >= 20,000 (ข้อ 5)", COL.pink)
-addToggleRow("AUTO_ROLL_MYTHIC", "5. สุ่มหาตัว Mythic (ห้ามเพชรต่ำกว่า 20K)")
+-- Section: Auto Sell Gear by Rarity + Grade
+addSectionHeader("AUTO SELL GEAR - เลือกระดับ & GRADE ที่จะขาย", COL.red)
+addToggleRow("AUTO_SELL_GEAR", "เปิดขาย Gear อัตโนมัติ (ข้ามตัวที่ล็อก/สวมใส่)")
 
 do
-    local row = mk("Frame", {
-        Size = UDim2.new(1, -6, 0, 34),
+    local rarPanel = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 82),
         BackgroundColor3 = COL.panel,
         BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     }, setListScroll)
-    addStroke(row, COL.border, 1)
+    addStroke(rarPanel, COL.border, 1)
 
-    local lbl = mkLabel(row, "จำนวน Mythic ที่ต้องการแล้วหยุดสุ่ม:", 12, COL.white, Enum.TextXAlignment.Left)
-    lbl.Size = UDim2.new(0.65, 0, 1, 0)
-    lbl.Position = UDim2.fromOffset(10, 0)
+    local rHdr = mkLabel(rarPanel, "เลือกระดับ (Rarity) ที่อนุญาตให้ขาย (สีเขียว = ขาย):", 11, COL.dim, Enum.TextXAlignment.Left)
+    rHdr.Size = UDim2.new(1, -16, 0, 18)
+    rHdr.Position = UDim2.fromOffset(8, 3)
 
-    local bMinus = mkButton(row, {
-        Size = UDim2.fromOffset(28, 24),
-        Position = UDim2.new(1, -108, 0.5, -12),
-        BackgroundColor3 = COL.grey,
-        Text = "-",
-        TextSize = 15,
-        TextColor3 = COL.white,
+    local RAR_OPTS = {
+        { k = "1", name = "COMMON",    col = GEAR_RARITY_COL[1] },
+        { k = "2", name = "RARE",      col = GEAR_RARITY_COL[2] },
+        { k = "3", name = "EPIC",      col = GEAR_RARITY_COL[3] },
+        { k = "4", name = "LEGENDARY", col = GEAR_RARITY_COL[4] },
+        { k = "5", name = "MYTHIC",    col = GEAR_RARITY_COL[5] },
+        { k = "6", name = "LIMITED",   col = GEAR_RARITY_COL[6] },
+    }
+    cfg.SELL_RARITIES = type(cfg.SELL_RARITIES) == "table" and cfg.SELL_RARITIES or {}
+
+    for idx, opt in ipairs(RAR_OPTS) do
+        local colIdx = (idx - 1) % 3
+        local rowIdx = math.floor((idx - 1) / 3)
+        local isOn = (cfg.SELL_RARITIES[opt.k] == true)
+        local b = mkButton(rarPanel, {
+            Size = UDim2.new(1 / 3, -8, 0, 24),
+            Position = UDim2.new(colIdx / 3, 4, 0, 24 + rowIdx * 28),
+            BackgroundColor3 = isOn and COL.green or COL.grey,
+            Text = opt.name,
+            TextSize = 11,
+            TextColor3 = COL.white,
+            BorderSizePixel = 0,
+        })
+        addStroke(b, opt.col, 1)
+        b.Activated:Connect(function()
+            cfg.SELL_RARITIES[opt.k] = not (cfg.SELL_RARITIES[opt.k] == true)
+            b.BackgroundColor3 = cfg.SELL_RARITIES[opt.k] and COL.green or COL.grey
+            saveConfig()
+        end)
+    end
+
+    local grdPanel = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 54),
+        BackgroundColor3 = COL.panel,
         BorderSizePixel = 0,
-    })
-    local numL = mkLabel(row, tostring(cfg.TARGET_MYTHICS), 14, COL.gold, Enum.TextXAlignment.Center)
-    numL.Size = UDim2.fromOffset(42, 24)
-    numL.Position = UDim2.new(1, -78, 0.5, -12)
+        LayoutOrder = nextOrder(),
+    }, setListScroll)
+    addStroke(grdPanel, COL.border, 1)
 
-    local bPlus = mkButton(row, {
-        Size = UDim2.fromOffset(28, 24),
-        Position = UDim2.new(1, -34, 0.5, -12),
-        BackgroundColor3 = COL.grey,
-        Text = "+",
-        TextSize = 15,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
-    })
+    local gHdr = mkLabel(grdPanel, "เลือก Grade ที่อนุญาตให้ขาย (ต้องตรงทั้ง Rarity และ Grade):", 11, COL.dim, Enum.TextXAlignment.Left)
+    gHdr.Size = UDim2.new(1, -16, 0, 18)
+    gHdr.Position = UDim2.fromOffset(8, 3)
 
-    bMinus.Activated:Connect(function()
-        cfg.TARGET_MYTHICS = math.max(1, (tonumber(cfg.TARGET_MYTHICS) or 4) - 1)
-        numL.Text = tostring(cfg.TARGET_MYTHICS)
-        saveConfig()
-    end)
-    bPlus.Activated:Connect(function()
-        cfg.TARGET_MYTHICS = math.min(50, (tonumber(cfg.TARGET_MYTHICS) or 4) + 1)
-        numL.Text = tostring(cfg.TARGET_MYTHICS)
-        saveConfig()
-    end)
+    local GRADES_LIST = { "D", "C", "B", "A", "S", "X" }
+    cfg.SELL_GRADES = type(cfg.SELL_GRADES) == "table" and cfg.SELL_GRADES or {}
+
+    for idx, gKey in ipairs(GRADES_LIST) do
+        local isOn = (cfg.SELL_GRADES[gKey] == true)
+        local gb = mkButton(grdPanel, {
+            Size = UDim2.new(1 / 6, -6, 0, 24),
+            Position = UDim2.new((idx - 1) / 6, 3, 0, 24),
+            BackgroundColor3 = isOn and COL.green or COL.grey,
+            Text = gKey,
+            TextSize = 12,
+            TextColor3 = COL.white,
+            BorderSizePixel = 0,
+        })
+        addStroke(gb, COL.border, 1)
+        gb.Activated:Connect(function()
+            cfg.SELL_GRADES[gKey] = not (cfg.SELL_GRADES[gKey] == true)
+            gb.BackgroundColor3 = cfg.SELL_GRADES[gKey] and COL.green or COL.grey
+            saveConfig()
+        end)
+    end
 end
+
+-- Section: Summon Batch (10x / 50x) + Mythic & Soul King (Divine)
+addSectionHeader("SUMMON MODE (10x / 50x) + MYTHIC & SOUL KING", COL.pink)
+
+do
+    local batchRow = mk("Frame", {
+        Size = UDim2.new(1, -6, 0, 36),
+        BackgroundColor3 = COL.panel,
+        BorderSizePixel = 0,
+        LayoutOrder = nextOrder(),
+    }, setListScroll)
+    addStroke(batchRow, COL.border, 1)
+
+    local bLbl = mkLabel(batchRow, "จำนวนโรลต่อครั้ง:", 12, COL.white, Enum.TextXAlignment.Left)
+    bLbl.Size = UDim2.new(0.42, 0, 1, 0)
+    bLbl.Position = UDim2.fromOffset(10, 0)
+
+    local btn10 = mkButton(batchRow, {
+        Size = UDim2.new(0.28, -6, 0, 26),
+        Position = UDim2.new(0.42, 2, 0.5, -13),
+        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) ~= 50) and COL.cyan or COL.grey,
+        Text = "10x (1,000)",
+        TextSize = 12,
+        TextColor3 = COL.white,
+        BorderSizePixel = 0,
+    })
+    addStroke(btn10, COL.border, 1)
+
+    local btn50 = mkButton(batchRow, {
+        Size = UDim2.new(0.28, -6, 0, 26),
+        Position = UDim2.new(0.71, 2, 0.5, -13),
+        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) == 50) and COL.purple or COL.grey,
+        Text = "50x (5,000)",
+        TextSize = 12,
+        TextColor3 = COL.white,
+        BorderSizePixel = 0,
+    })
+    addStroke(btn50, COL.border, 1)
+
+    local function syncBatchBtns()
+        local is50 = (tonumber(cfg.ROLL_BATCH) == 50)
+        btn10.BackgroundColor3 = (not is50) and COL.cyan or COL.grey
+        btn50.BackgroundColor3 = is50 and COL.purple or COL.grey
+    end
+    btn10.Activated:Connect(function() cfg.ROLL_BATCH = 10 syncBatchBtns() saveConfig() end)
+    btn50.Activated:Connect(function() cfg.ROLL_BATCH = 50 syncBatchBtns() saveConfig() end)
+end
+
+-- Mythic Summon Sub-Section
+addSectionHeader("MYTHIC SUMMON (พิมพ์ใส่จำนวนเพชรเองได้)", COL.pink)
+addToggleRow("AUTO_ROLL_MYTHIC", "5A. เปิดสุ่มหาตัวละคร Mythic")
+addNumberInputRow("MYTHIC_CONTINUE_GEMS", "เพชรเกินเท่านี้ให้สุ่ม Mythic ต่อ:", 0, 999999999, COL.cyan)
+addNumberInputRow("MIN_GEMS_KEEP", "เพชรขั้นต่ำที่ต้องเหลือ (Mythic):", 0, 999999999, COL.gold)
+addStepperInputRow("TARGET_MYTHICS", "ได้ Mythic ครบกี่ตัวแล้วหยุดสุ่ม:", 1, 99, COL.pink)
+
+-- Soul King (Divine) Summon Sub-Section
+addSectionHeader("SOUL KING (DIVINE) SUMMON", COL.gold)
+addToggleRow("AUTO_ROLL_SOULKING", "5B. เปิดสุ่มหา Soul King (Divine)")
+addNumberInputRow("SOULKING_START_GEMS", "ต้องมีเพชรเท่าไหร่ถึงเริ่มสุ่มได้:", 0, 999999999, COL.gold)
+addNumberInputRow("SOULKING_CONTINUE_GEMS", "เพชรเกินเท่านี้ให้สุ่มต่อ (เหลือขั้นต่ำ):", 0, 999999999, COL.cyan)
+addStepperInputRow("TARGET_SOULKING", "สุ่มได้ Soul King กี่ตัวแล้วหยุด:", 1, 999, COL.gold)
 
 -- Section: Story / Infinite Loop (6)
 addSectionHeader("STORY <-> INFINITE MODE (ข้อ 6)", COL.cyan)
@@ -2053,8 +2793,17 @@ task.spawn(function()
                 chapBlocks[i].BackgroundColor3 = chapDone and COL.green or (chapStarted and COL.orange or Color3.fromRGB(52, 54, 66))
             end
 
-            -- Mythic counter
-            mythicStatusLbl.Text = string.format("MYTHIC %d/%d", countOwnedMythics(d), tonumber(cfg.TARGET_MYTHICS) or 4)
+            -- Mythic, Soul King & Taiyaki status line
+            local okMeal, activeMeal, mealLeft = pcall(Ramen.Meal, d)
+            local taiyakiStr = ""
+            if okMeal and type(activeMeal) == "table" and (tonumber(mealLeft) or 0) > 0 then
+                local tFmt = (Ramen.TimeText and Ramen.TimeText(mealLeft)) or fmtClock(mealLeft)
+                taiyakiStr = string.format("%s %s  |  ", string.upper(activeMeal.id == "taiyaki" and "TAIYAKI" or tostring(activeMeal.name or "FOOD")), tFmt)
+            end
+            local skPart = cfg.AUTO_ROLL_SOULKING
+                and string.format("  |  SK %d/%d", countTotalSoulKings(d), tonumber(cfg.TARGET_SOULKING) or 1)
+                or ""
+            mythicStatusLbl.Text = string.format("%sMYTHIC %d/%d%s", taiyakiStr, countOwnedMythics(d), tonumber(cfg.TARGET_MYTHICS) or 4, skPart)
 
             -- Team 4 Fighters + 1 Pet
             local team = d.team or {}
@@ -2228,18 +2977,23 @@ if type(wsConnect) == "function" or type(httpReq) == "function" then
 end
 
 -- ============================================================================
--- Main Automation Loop (Steps 1 -> 8)
+-- Main Automation Loop (All Mechanics)
 -- ============================================================================
 task.spawn(function()
     while running do
         if not cfg.PAUSED then
-            pcall(stepAutoRollMythic) -- 5. Roll Mythic (keep >= 20,000 gems)
-            pcall(stepAutoDupe)       -- 4. Upgrade duplicates immediately
-            pcall(stepAutoTeam)       -- 1. Build 2F / 1S / 1H team (focus + highest rarity)
-            pcall(stepAutoScrolls)    -- 2. Use XP scrolls on active team
-            pcall(stepAutoAwaken)     -- 3. Awaken immediately when ready
-            pcall(stepAutoGear)       -- 8. Equip best gear + upgrade team gear
-            pcall(stepBattleModes)    -- 6 & 7. Standalone Raid OR Story <-> Infinite loop
+            pcall(stepSkipTutorial)   -- 0A. Skip Tutorial + claim free x10 + bonus gems
+            pcall(stepAutoCodes)      -- 0B. Auto Redeem Codes (re-checks when level rises)
+            pcall(stepAutoClaims)     -- 0C. Auto Claim Daily / Quests / Achievements / Index
+            pcall(stepAutoTaiyaki)    -- 0D. Auto Cook & Eat Taiyaki (+10% gems) up to 5h stack
+            pcall(stepAutoSummon)     -- 5.  10x/50x Mythic & Soul King Summon with custom gem limits
+            pcall(stepAutoDupe)       -- 4.  Upgrade duplicates immediately
+            pcall(stepAutoTeam)       -- 1.  Build 2F / 1S / 1H team (focus + highest rarity)
+            pcall(stepAutoScrolls)    -- 2.  Use XP scrolls on active team
+            pcall(stepAutoAwaken)     -- 3.  Awaken immediately when ready
+            pcall(stepAutoGear)       -- 8A. Equip best gear + upgrade team gear
+            pcall(stepAutoSellGear)   -- 8B. Auto sell unequipped/unlocked gear by Rarity + Grade
+            pcall(stepBattleModes)    -- 6&7. Standalone Raid OR Story Auto-Next <-> Infinite loop
         end
         task.wait(1.5)
     end
