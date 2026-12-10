@@ -2684,3 +2684,241 @@ local function stopAll()
     if gui and gui.Parent then gui:Destroy() end
 end
 getgenv()._NAREE_DIWA_STOP = stopAll
+btnStopScript.Activated:Connect(stopAll)
+gui.Parent = playerGui
+-- Live Dashboard Refresh Loop (1s)
+task.spawn(function()
+    while running and gui.Parent do
+        pcall(function()
+            local d = getData()
+            local gems = tonumber(d.gems) or 0
+            if state.startGems == nil then state.startGems = gems end
+            local lv = tonumber(d.level) or 1
+            local xp = tonumber(d.xp) or 0
+            local okNext, xpNeed = pcall(Meta.XpToNext, lv)
+            xpNeed = (okNext and tonumber(xpNeed) and xpNeed > 0) and xpNeed or math.max(100, lv * 350)
+            plrLvLbl.Text = "LV " .. tostring(lv)
+            xpValLbl.Text = string.format("%s / %s XP", tostring(math.floor(xp)), fmtShort(xpNeed))
+            local lit = math.clamp(math.floor((xp / xpNeed) * 18 + 0.5), 0, 18)
+            for i = 1, 18 do
+                xpSegs[i].BackgroundColor3 = (i <= lit) and COL.green or Color3.fromRGB(45, 58, 36)
+            end
+            local sc = d.scrolls or {}
+            local totalScrolls = (tonumber(sc.s) or 0) + (tonumber(sc.m) or 0) + (tonumber(sc.l) or 0)
+            local redGunCount = 0
+            for _, g in pairs(d.gear or {}) do
+                if type(g) == "table" and g.t == "eq_rd_maw" then redGunCount += 1 end
+            end
+            resValueLabels.gems.Text   = fmtShort(gems)
+            resValueLabels.ore.Text    = fmtShort(d.ore or 0)
+            resValueLabels.crest.Text  = fmtShort(d.crestTokens or 0)
+            resValueLabels.scroll.Text = tostring(totalScrolls)
+            resValueLabels.eggs.Text   = tostring(d.petEggs or 0)
+            resValueLabels.redgun.Text = tostring(redGunCount)
+            local bestW = tonumber(d.best) or 1
+            local curW = tonumber(d.wave) or 1
+            local pwr = Meta.TeamPower(d) or 0
+            if cfg.RAID_MODE then
+                modeTitleLbl.Text = string.format("RAID: %s (%s)", string.upper(getRaidBossName(cfg.RAID_BOSS)), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
+            elseif cfg.FARM_MODE == "MANUAL" then
+                modeTitleLbl.Text = "MANUAL MODE (เลือกฟาร์มเอง)"
+            elseif state.battleMode == "story" then
+                modeTitleLbl.Text = "STORY AUTO-NEXT (STAGE " .. tostring(state.currentStage or "?") .. ")"
+            else
+                modeTitleLbl.Text = "INFINITE MODE"
+            end
+            bestWaveLbl.Text = "BEST WAVE " .. tostring(bestW)
+            curWaveLbl.Text  = "WAVE " .. tostring(curW)
+            teamPwrLbl.Text  = "PWR " .. fmtShort(pwr)
+            bestWShortLbl.Text = "BEST W" .. tostring(bestW)
+            -- 13 Story Chapters bar
+            local nextStg = Story.Next(d, 1) or 1
+            local curChap = math.clamp(math.ceil(nextStg / (Story.PerChapter or 5)), 1, 13)
+            for i = 1, 13 do
+                local firstOfChap = (i - 1) * (Story.PerChapter or 5) + 1
+                local lastOfChap = i * (Story.PerChapter or 5)
+                local chapDone = (tonumber(d.story and d.story[lastOfChap]) or 0) > 0
+                local chapStarted = (tonumber(d.story and d.story[firstOfChap]) or 0) > 0 or i == curChap
+                chapBlocks[i].BackgroundColor3 = chapDone and COL.green or (chapStarted and COL.orange or Color3.fromRGB(52, 54, 66))
+            end
+            -- Mythic, Soul King & Taiyaki status line
+            local okMeal, activeMeal, mealLeft = pcall(Ramen.Meal, d)
+            local taiyakiStr = ""
+            if okMeal and type(activeMeal) == "table" and (tonumber(mealLeft) or 0) > 0 then
+                local tFmt = (Ramen.TimeText and Ramen.TimeText(mealLeft)) or fmtClock(mealLeft)
+                taiyakiStr = string.format("%s %s  |  ", string.upper(activeMeal.id == "taiyaki" and "TAIYAKI" or tostring(activeMeal.name or "FOOD")), tFmt)
+            end
+            local skPart = cfg.AUTO_ROLL_SOULKING
+                and string.format("  |  SK %d/%d", countTotalSoulKings(d), tonumber(cfg.TARGET_SOULKING) or 1)
+                or ""
+            mythicStatusLbl.Text = string.format("%sMYTHIC %d/%d%s", taiyakiStr, countOwnedMythics(d), tonumber(cfg.TARGET_MYTHICS) or 4, skPart)
+            -- Team 4 Fighters + 1 Pet
+            local team = d.team or {}
+            for i = 1, 4 do
+                local fid = team[i]
+                local def = fid and Defs.Chars[fid]
+                if fid and def then
+                    local uLv = Defs.LevelOf(d, fid) or 1
+                    local uCap = maxLevelOf(d, fid)
+                    local stars = tonumber(d.owned and d.owned[fid]) or 0
+                    local isEvo = (d.evo and d.evo[fid] == true)
+                    teamCards[i].name.Text = string.upper(def.name or fid)
+                    teamCards[i].mid.Text  = string.format("%d/%d", uLv, uCap)
+                    teamCards[i].bot.Text  = string.format("S%d%s", stars, isEvo and " EVO" or "")
+                else
+                    teamCards[i].name.Text = "-"
+                    teamCards[i].mid.Text  = "0/60"
+                    teamCards[i].bot.Text  = "S0"
+                end
+            end
+            local eqPet = d.petId and d.petBag and d.petBag[d.petId]
+            if eqPet and Pets.Defs and Pets.Defs[eqPet.k] then
+                teamCards[5].name.Text = string.upper(Pets.Defs[eqPet.k].name)
+                teamCards[5].mid.Text  = "PET"
+                teamCards[5].bot.Text  = "S" .. tostring(eqPet.st or 0)
+            else
+                teamCards[5].name.Text = "NO PET"
+                teamCards[5].mid.Text  = "PET"
+                teamCards[5].bot.Text  = "S0"
+            end
+            local curSpd = tonumber(d.speed) or 1
+            if snipeLiveBannerLbl then snipeLiveBannerLbl.Text = describeLiveBanners() end
+            if refreshSnipeUnitButtons and state.page == "settings" then refreshSnipeUnitButtons(d) end
+            if crestLiveStatusLbl then
+                local tR = math.clamp(math.floor(tonumber(cfg.CREST_TARGET_RARITY) or 3), 1, 5)
+                local doneC, totalC = getTeamCrestProgress(d, tR)
+                crestLiveStatusLbl.Text = string.format("ทีมครบเป้า (%s+): %d/%d ตัว  |  Tokens: %s", CREST_RARITY_NAMES[tR] or "?", doneC, math.max(4, totalC), fmtShort(d.crestTokens or 0))
+            end
+            quickInfoLbl.Text = string.format("SPEED %dX  |  ROLL %dX  |  %s", curSpd, (tonumber(cfg.ROLL_BATCH) == 50) and 50 or 10, fmtShort(gems) .. " GEM")
+            qBtnRaid.Text = cfg.RAID_MODE and "RAID: ON" or "RAID: OFF"
+            qBtnRaid.TextColor3 = cfg.RAID_MODE and COL.green or COL.orange
+            qBtnRollBatch.Text = "สุ่ม: " .. ((tonumber(cfg.ROLL_BATCH) == 50) and "50x" or "10x")
+            miniPill.Text = string.format("NAREE • W%d [เปิด]", curW)
+            doingValLbl.Text  = state.nowDoing
+            doingTimeLbl.Text = "for " .. tostring(math.floor(os.clock() - state.nowDoingAt)) .. "s"
+            local elapsed = math.max(1, os.clock() - state.startTime)
+            local gained = math.max(0, gems - (state.startGems or gems))
+            local perHr = (gained / elapsed) * 3600
+            timeValLbl.Text = "TIME " .. fmtClock(elapsed)
+            gemDiffLbl.Text = "+" .. fmtShort(gained) .. " GEM"
+            wlValLbl.Text   = string.format("W %d   L %d", state.wins, state.losses)
+            gemRateLbl.Text = string.format("%s gem/hr  -  run %s", fmtShort(perHr), fmtClock(os.clock() - state.runStartTime))
+        end)
+        task.wait(1)
+    end
+end)
+-- MyRam Multi-Instance Dashboard Telemetry Reporter (127.0.0.1:27968)
+local httpReq = request or http_request or (syn and syn.request) or (http and http.request)
+local function collectRareUnitsForTelemetry(d)
+    local out = {}
+    local seen = {}
+    local keys = Defs.CharKeys or {}
+    local function checkChar(id)
+        if not id or seen[id] then return end
+        local def = Defs.Chars and Defs.Chars[id]
+        local stack = Pets.SecretStack and Pets.SecretStack(id)
+        local rar = Defs.RarityOf and Defs.RarityOf(id)
+        local rName = tostring(rar and rar.name or "")
+        local isDivine = (Defs.Divine and Defs.Divine.keys and table.find(Defs.Divine.keys, id) ~= nil)
+            or (Defs.LiveDivines and Defs.LiveDivines[id] == true)
+            or string.lower(rName) == "divine"
+        local isSecret = (Defs.Secret and Defs.Secret.keys and table.find(Defs.Secret.keys, id) ~= nil)
+            or (Defs.IsSecret and Defs.IsSecret(id) == true)
+            or string.lower(rName) == "secret"
+            or (stack ~= nil and not isDivine)
+        if not isDivine and not isSecret then return end
+        seen[id] = true
+        local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
+        local isOwned = (d.owned and d.owned[id] ~= nil)
+        local stars = isOwned and (tonumber(d.owned[id]) or 0) or 0
+        local isEvo = (d.evo and d.evo[id] == true) or false
+        local dispName = string.upper(tostring((stack and stack.name) or (def and def.name) or id))
+        local assetStr = Assets.Id((def and def.sprite) or id) or ""
+        table.insert(out, { id = id, name = dispName, tier = isDivine and "DIVINE" or "SECRET",
+            assetId = assetStr, tradeable = tradeCount, owned = isOwned and 1 or 0, stars = stars, evo = isEvo, })
+    end
+    for _, id in ipairs(keys) do checkChar(id) end
+    for id in pairs(Defs.Chars or {}) do checkChar(id) end
+    return out
+end
+local wsConnect = (type(WebSocket) == "table" and WebSocket.connect)
+    or (type(syn) == "table" and type(syn.websocket) == "table" and syn.websocket.connect)
+if type(wsConnect) == "function" or type(httpReq) == "function" then
+    task.spawn(function()
+        while running do
+            pcall(function()
+                local d = getData()
+                local gems = tonumber(d.gems) or 0
+                if state.startGems == nil then state.startGems = gems end
+                local elapsed = math.max(1, os.clock() - state.startTime)
+                local gained = math.max(0, gems - (state.startGems or gems))
+                local perHr = math.floor((gained / elapsed) * 3600)
+                local act
+                if cfg.RAID_MODE then
+                    act = string.format("RAID: %s (%s)", getRaidBossName(cfg.RAID_BOSS), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
+                elseif state.battleMode == "story" then
+                    act = "STORY #" .. tostring(state.currentStage or "?")
+                else
+                    act = "INFINITE W" .. tostring(tonumber(d.wave) or 1)
+                end
+                local body = HttpService:JSONEncode({ gameKey = "anime_pixel_legends", gameName = "Anime Pixel Legends", placeId = game.PlaceId,
+                    userId = LocalPlayer.UserId, username = LocalPlayer.Name, currency = gems,
+                    currencyName = "เพชร (Gems)", currencyPerHour = perHr, level = tonumber(d.level) or 1,
+                    activity = act, units = collectRareUnitsForTelemetry(d), })
+                if type(wsConnect) == "function" then
+                    if not telemetryWs then
+                        local okWs, sock = pcall(wsConnect, "ws://localhost:27968/ws")
+                        if okWs and sock then
+                            telemetryWs = sock
+                            pcall(function()
+                                sock.OnClose:Connect(function()
+                                    if telemetryWs == sock then telemetryWs = nil end
+                                end)
+                            end)
+                        end
+                    end
+                    if telemetryWs then
+                        local okSend = pcall(function() telemetryWs:Send(body) end)
+                        if not okSend then
+                            pcall(function() telemetryWs:Close() end)
+                            telemetryWs = nil
+                        end
+                    elseif type(httpReq) == "function" then
+                        httpReq({ Url = "http://localhost:27968/api/telemetry", Method = "POST",
+                            Headers = { ["Content-Type"] = "application/json" }, Body = body, })
+                    end
+                elseif type(httpReq) == "function" then
+                    httpReq({ Url = "http://localhost:27968/api/telemetry", Method = "POST",
+                        Headers = { ["Content-Type"] = "application/json" }, Body = body, })
+                end
+            end)
+            task.wait(5)
+        end
+    end)
+end
+-- Main Automation Loop (All Mechanics)
+task.spawn(function()
+    while running do
+        if not cfg.PAUSED then
+            pcall(stepClosePopups)    -- 0P. Auto Close Popups (Welcome Back / Raid Drops / Char Obtained)
+            pcall(stepAutoSpeed)      -- 00. Auto Game Speed (2x free / 3x if pass owned)
+            pcall(stepSkipTutorial)   -- 0A. Skip Tutorial + claim free x10 + bonus gems
+            pcall(stepAutoCodes)      -- 0B. Auto Redeem Codes (re-checks when level rises)
+            pcall(stepAutoClaims)     -- 0C. Auto Claim Daily / Quests / Achievements / Index
+            pcall(stepSecretBoss)     -- 0S. Secret Boss Golden Sky Emperor (Always / RecPower / Ignore)
+            pcall(stepAutoTaiyaki)    -- 0D. Auto Cook & Eat Taiyaki (+10% gems) up to 5h stack
+            pcall(stepAutoDupe)       -- 4.  Upgrade duplicates immediately (before +5 snipe check)
+            pcall(stepAutoSummon)     -- 5.  Snipe Banner Mythic (+5->OFF) + Mythic & Soul King Summon
+            pcall(stepAutoDupe)       -- 4B. Upgrade any newly pulled duplicates right away
+            pcall(stepAutoTeam)       -- 1.  Build 2F / 1S / 1H team (focus + highest rarity)
+            pcall(stepAutoScrolls)    -- 2.  Use XP scrolls on active team
+            pcall(stepAutoAwaken)     -- 3.  Craft Ore Medal + Awaken immediately when ready
+            pcall(stepAutoCrests)     -- 3C. Roll Crests for 4 main team units -> auto OFF when 4/4 done
+            pcall(stepAutoGear)       -- 8A. Equip best gear + upgrade team gear
+            pcall(stepAutoSellGear)   -- 8B. Auto sell unequipped/unlocked gear by Rarity + Grade
+            pcall(stepBattleModes)    -- 6&7. Standalone Raid OR Story Auto-Next <-> Infinite loop
+        end
+        task.wait(1.5)
+    end
+end)
+-- [END OF NAREE DIWA]
