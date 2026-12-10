@@ -1,65 +1,45 @@
 -- language: Luau, file: naree_diwa.luau, target: Roblox Executor (Anime Pixel Legends)
 repeat task.wait() until game:IsLoaded()
-
 local DEFAULT_CONFIG = {
     -- ระบบเริ่มต้น / ความเร็วเกม / โค้ด / เคลมรางวัลอัตโนมัติ
     AUTO_SPEED = true,             -- ปรับความเร็วเกม 2x อัตโนมัติ (ถ้ามี Gamepass 3x จะปรับเป็น 3x)
-    AUTO_SKIP_TUTORIAL = true,
-    AUTO_REDEEM_CODES = true,
-    CUSTOM_CODES = "",
-    AUTO_CLAIM_DAILY = true,
-    AUTO_CLAIM_QUESTS = true,
-    AUTO_CLAIM_ACHIEVEMENTS = true,
+    AUTO_SKIP_TUTORIAL = true, AUTO_REDEEM_CODES = true, CUSTOM_CODES = "",
+    AUTO_CLAIM_DAILY = true, AUTO_CLAIM_QUESTS = true, AUTO_CLAIM_ACHIEVEMENTS = true,
     AUTO_CLAIM_INDEX = true,
-
     -- การแสดงผล UI (รองรับทั้ง PC / มือถือ / MuMu12 / LDPlayer)
     UI_LAYOUT = "AUTO",            -- "AUTO" | "LANDSCAPE" (แนวนอน) | "PORTRAIT" (แนวตั้ง)
     UI_SCALE = 100,                -- ซูมขนาด UI (65 - 140%)
-
     -- 1. จัดทีม 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
     AUTO_TEAM = true,
-
     -- 2. อัป XP ด้วยม้วนอัตโนมัติให้ทีมปัจจุบัน
     AUTO_SCROLL = true,
-
     -- 3. เลเวลถึงแล้ว Awaken ทันที
     AUTO_AWAKEN = true,
-
     -- 4. ได้ตัวซ้ำอัปเกรดดาว (Dupe) ทันที
     AUTO_DUPE = true,
-
     -- 5. ระบบสุ่มตัวละคร (เลือก 10x / 50x + Mythic + Soul King / Divine)
     ROLL_BATCH = 10,               -- 10 หรือ 50 (10x / 50x)
-
     AUTO_ROLL_MYTHIC = true,
     MIN_GEMS_KEEP = 20000,         -- เพชรขั้นต่ำที่เก็บไว้ (เลือกใส่จำนวนได้เอง)
     MYTHIC_CONTINUE_GEMS = 21000,  -- มีเพชรเกินจำนวนนี้ให้สุ่ม Mythic ต่อ
     TARGET_MYTHICS = 4,            -- ได้ Mythic กี่ตัวแล้วหยุดสุ่ม
-
     AUTO_ROLL_SOULKING = false,    -- เปิด/ปิด สุ่มหา Soul King (Divine)
     SOULKING_START_GEMS = 100000,  -- ต้องมีเพชรถึงเท่าไหร่ถึงเริ่มสุ่ม Soul King
     SOULKING_CONTINUE_GEMS = 20000,-- มีเพชรเกินจำนวนนี้ให้สุ่มต่อ (เก็บขั้นต่ำ)
     TARGET_SOULKING = 1,           -- สุ่มได้ Soul King กี่ตัวแล้วหยุด
-
     -- 6. ลง Story อัตโนมัติ <-> Infinite ตาม Recommended Power (หรือเลือกฟาร์มแต่ Infinite / ปิดเลือกเอง)
     FARM_MODE = "STORY_LOOP", -- "STORY_LOOP" | "INFINITE_ONLY" | "MANUAL"
-
     -- 7. โหมด Raid แยกต่างหาก (ไม่ทับกับข้อ 6)
     RAID_MODE = false,
     RAID_BOSS = "raid_gun",   -- raid_gun | rb_golem | rb_twin | rb_void | rb_skull | rb_flame | rb_frost | sb_gold
     RAID_DIFF = 1,            -- 1 = NORMAL, 2 = NIGHTMARE, 3 = ABYSS
-
     -- 8. ใส่ Gear ดีที่สุดให้ทีมเสมอ + อัปเกรด Gear + ขาย Gear อัตโนมัติตาม Rarity & Grade
-    AUTO_GEAR = true,
-    AUTO_GEAR_UPGRADE = true,
-    AUTO_SELL_GEAR = false,
+    AUTO_GEAR = true, AUTO_GEAR_UPGRADE = true, AUTO_SELL_GEAR = false,
     SELL_RARITIES = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = false, ["5"] = false, ["6"] = false },
     SELL_GRADES = { D = true, C = true, B = true, A = false, S = false, X = false },
-
     -- อาหาร Taiyaki (+10% Gems) สะสมบัฟสูงสุด 5 ชั่วโมง (หมด/ลดแล้วทำเพิ่มอัตโนมัติ)
     AUTO_TAIYAKI = true,
 }
-
 local function cloneTable(t)
     local c = {}
     for k, v in pairs(t) do
@@ -67,7 +47,6 @@ local function cloneTable(t)
     end
     return c
 end
-
 getgenv().NAREE_CONFIG = getgenv().NAREE_CONFIG or {}
 local cfg = getgenv().NAREE_CONFIG
 for k, v in pairs(DEFAULT_CONFIG) do
@@ -79,23 +58,18 @@ for k, v in pairs(DEFAULT_CONFIG) do
         end
     end
 end
-
 if getgenv()._NAREE_DIWA_STOP then
     pcall(getgenv()._NAREE_DIWA_STOP)
     task.wait(0.15)
 end
-
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local VirtualUser = game:GetService("VirtualUser")
-
 local LocalPlayer = Players.LocalPlayer
 repeat task.wait() until LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer:FindFirstChild("PlayerScripts")
-
 local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
 local Client = ReplicatedStorage:WaitForChild("Client", 15)
-
 local Net = require(Shared:WaitForChild("Net"))
 local Defs = require(Shared:WaitForChild("Defs"))
 local Meta = require(Shared:WaitForChild("Meta"))
@@ -112,7 +86,6 @@ local TutorialUI = require(Client:WaitForChild("TutorialUI"))
 local Assets = require(Client:WaitForChild("Assets"))
 local UIKit = require(Client:WaitForChild("UIKit"))
 local PetsUI = require(Client:WaitForChild("PetsUI"))
-
 -- Save / Load Config per account
 local SAVE_FILE = "naree_diwa_cfg_" .. tostring(LocalPlayer.UserId) .. ".json"
 pcall(function()
@@ -138,7 +111,6 @@ pcall(function()
         end
     end
 end)
-
 local function saveConfig()
     pcall(function()
         if writefile then
@@ -148,57 +120,35 @@ local function saveConfig()
         end
     end)
 end
-
--- ============================================================================
 -- Runtime State & Game Helpers
--- ============================================================================
 local running = true
 local connections = {}
-
 local state = {
-    startTime = os.clock(),
-    runStartTime = os.clock(),
-    startGems = nil,
-    wins = 0,
-    losses = 0,
-    nowDoing = "starting Naree DIWA...",
+    startTime = os.clock(), runStartTime = os.clock(), startGems = nil,
+    wins = 0, losses = 0, nowDoing = "starting Naree DIWA...",
     nowDoingAt = os.clock(),
     battleMode = "infinite", -- "infinite" | "story" | "raid" | "other"
-    battleActive = false,
-    currentStage = nil,
-    currentDiff = 1,
+    battleActive = false, currentStage = nil, currentDiff = 1,
     lastClearedStage = {},   -- [diff] = highest stage won this session
-    blockedStage = nil,
-    blockedDiff = nil,
-    blockedPower = 0,
-    lastStoryStartAt = 0,
-    lastRollAt = 0,
-    rollingMythicBurst = false,
-    rollingSoulKingBurst = false,
-    lastClaimAt = 0,
-    lastCodeCheckAt = 0,
-    lastTaiyakiAt = 0,
-    lastSellGearAt = 0,
-    groupClaimTried = false,
-    doneCodes = {},
-    codeTriedLevel = {},
+    blockedStage = nil, blockedDiff = nil, blockedPower = 0,
+    lastStoryStartAt = 0, lastRollAt = 0, rollingMythicBurst = false,
+    rollingSoulKingBurst = false, lastClaimAt = 0, lastCodeCheckAt = 0,
+    lastTaiyakiAt = 0, lastSellGearAt = 0, groupClaimTried = false,
+    doneCodes = {}, codeTriedLevel = {},
     page = "main",           -- "main" | "items" | "settings"
     invTab = "ITEMS",        -- "ITEMS" | "CHARS" | "GEAR" | "PETS"
     minimized = false,
 }
-
 local function setDoing(msg)
     if state.nowDoing ~= msg then
         state.nowDoing = msg
         state.nowDoingAt = os.clock()
     end
 end
-
 local function getData()
     local ok, d = pcall(UI.Data)
     return (ok and type(d) == "table") and d or {}
 end
-
 local function invoke(remoteName, ...)
     local args = table.pack(...)
     local ok, res = pcall(function()
@@ -209,14 +159,12 @@ local function invoke(remoteName, ...)
     end
     return nil
 end
-
 local function fire(remoteName, ...)
     local args = table.pack(...)
     pcall(function()
         Net.Event(remoteName):FireServer(table.unpack(args, 1, args.n))
     end)
 end
-
 local function fmtShort(n)
     n = tonumber(n) or 0
     if n >= 1e9 then return string.format("%.2fB", n / 1e9)
@@ -225,7 +173,6 @@ local function fmtShort(n)
     end
     return tostring(math.floor(n))
 end
-
 local function fmtClock(sec)
     sec = math.max(0, math.floor(sec))
     local h = math.floor(sec / 3600)
@@ -233,7 +180,6 @@ local function fmtClock(sec)
     local s = sec % 60
     return string.format("%02d:%02d:%02d", h, m, s)
 end
-
 -- Anti-AFK (disable Roblox 20-minute idle disconnect + VirtualUser fallback)
 pcall(function()
     local gc = getconnections or get_signal_cons
@@ -249,7 +195,6 @@ table.insert(connections, LocalPlayer.Idled:Connect(function()
         VirtualUser:ClickButton2(Vector2.new())
     end)
 end))
-
 local function setStoryAutoNext(enabled)
     pcall(function()
         if StoryUI and type(StoryUI.SetAuto) == "function" then
@@ -261,9 +206,7 @@ local function setStoryAutoNext(enabled)
         end
     end)
 end
-
 local findNextStoryTarget
-
 -- Listen to Battle events for accurate mode, W/L, Auto-Next Story, and Defeat fallback
 table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kind, payload)
     if type(payload) ~= "table" then return end
@@ -295,7 +238,6 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
         state.battleActive = false
         local stg = tonumber(payload.stage) or state.currentStage or 1
         local diff = (Story.DiffId and Story.DiffId(payload.diff)) or tonumber(payload.diff) or state.currentDiff or 1
-
         if payload.win then
             state.wins += 1
             state.lastClearedStage[diff] = math.max(state.lastClearedStage[diff] or 0, stg)
@@ -304,7 +246,6 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
                 state.blockedDiff = nil
                 state.blockedPower = 0
             end
-
             -- Auto-Next immediately on win if still in STORY_LOOP and not in RAID_MODE
             if running and not cfg.PAUSED and not cfg.RAID_MODE and cfg.FARM_MODE == "STORY_LOOP" then
                 task.spawn(function()
@@ -313,7 +254,6 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
                     local d = getData()
                     local myPwr = Meta.TeamPower(d) or 0
                     local nextStg, nextDiff = findNextStoryTarget(d)
-
                     if nextStg and nextDiff then
                         local okRec, recPwr = pcall(Story.RecPower, nextStg, nextDiff)
                         recPwr = (okRec and tonumber(recPwr)) or 0
@@ -353,7 +293,6 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
             state.blockedStage = stg
             state.blockedDiff = diff
             state.blockedPower = Meta.TeamPower(d) or 0
-
             if running and not cfg.PAUSED and not cfg.RAID_MODE and cfg.FARM_MODE ~= "MANUAL" then
                 task.spawn(function()
                     setDoing(string.format("lost Story #%d at PWR %s -> farming Infinite", stg, fmtShort(state.blockedPower)))
@@ -374,10 +313,7 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
         state.losses += 1
     end
 end))
-
--- ============================================================================
 -- Raid Boss & Difficulty Catalog
--- ============================================================================
 local RAID_BOSS_LIST = {
     { id = "raid_gun", name = "Gun Devil" },
     { id = "rb_golem", name = "Siege Golem" },
@@ -388,20 +324,17 @@ local RAID_BOSS_LIST = {
     { id = "rb_frost", name = "Frost Devil" },
     { id = "sb_gold",  name = "Golden Sky Emperor" },
 }
-
 local RAID_DIFF_NAMES = {
     [1] = "NORMAL",
     [2] = "NIGHTMARE",
     [3] = "ABYSS",
 }
-
 local function getRaidBossIndex(id)
     for i, b in ipairs(RAID_BOSS_LIST) do
         if b.id == id then return i end
     end
     return 1
 end
-
 local function getRaidBossName(id)
     local def = Raid.Bosses and Raid.Bosses[id]
     if def and def.name then return def.name end
@@ -410,20 +343,15 @@ local function getRaidBossName(id)
     end
     return tostring(id)
 end
-
--- ============================================================================
 -- 1. Team Builder (2 Fighter, 1 Support, 1 Healer + Focus Priority + Higher Rarity)
--- ============================================================================
 local FOCUS_FIGHTERS = { flamemask = 2, tempest = 1 } -- Masked Flame Swordswoman, Tempest Slime
 local FOCUS_SUPPORT  = { watergod = 1 }               -- Water Goddess
 local FOCUS_HEALER   = { braid = 1 }                  -- Braided Captain
-
 local function effectiveRarity(id, def)
     if Defs.LiveDivines and Defs.LiveDivines[id] then return 6 end
     if Defs.IsSecret and Defs.IsSecret(id) then return 5 end
     return tonumber(def and def.rarity) or 1
 end
-
 local function unitRankScore(d, id, focusMap)
     local def = Defs.Chars[id]
     if not def then return -1 end
@@ -434,7 +362,6 @@ local function unitRankScore(d, id, focusMap)
     local lv = Defs.LevelOf(d, id) or 1
     return focusBonus + (rar * 1e6) + (evo * 1e5) + (stars * 1e3) + lv
 end
-
 local function pickBestForRole(d, roleClass, count, focusMap, used)
     local candidates = {}
     for id in pairs(d.owned or {}) do
@@ -457,15 +384,12 @@ local function pickBestForRole(d, roleClass, count, focusMap, used)
     end
     return picked
 end
-
 local function stepAutoTeam()
     if not cfg.AUTO_TEAM then return end
     local d = getData()
     if type(d.owned) ~= "table" then return end
-
     local used = {}
     local desired = {}
-
     -- 2 Fighters
     for _, id in ipairs(pickBestForRole(d, "fighter", 2, FOCUS_FIGHTERS, used)) do
         table.insert(desired, id)
@@ -478,7 +402,6 @@ local function stepAutoTeam()
     for _, id in ipairs(pickBestForRole(d, "healer", 1, FOCUS_HEALER, used)) do
         table.insert(desired, id)
     end
-
     -- Fallback if account doesn't own enough units of a specific class yet
     if #desired < (Defs.TeamSize or 4) then
         local extras = {}
@@ -494,9 +417,7 @@ local function stepAutoTeam()
             if #desired >= (Defs.TeamSize or 4) then break end
         end
     end
-
     if #desired == 0 then return end
-
     local cur = d.team or {}
     local same = (#cur == #desired)
     if same then
@@ -512,36 +433,29 @@ local function stepAutoTeam()
             end
         end
     end
-
     if not same then
         setDoing("updating team (2F/1S/1H): " .. table.concat(desired, ", "))
         fire("SetTeam", desired)
         task.wait(0.3)
     end
 end
-
--- ============================================================================
 -- 2. Auto XP Scrolls on Current Team
--- ============================================================================
 local SCROLL_ORDER = {
     { id = "l", xp = 6000 },
     { id = "m", xp = 1500 },
     { id = "s", xp = 300 },
 }
-
 local function maxLevelOf(d, id)
     if d.evo and d.evo[id] == true then
         return Balance.AwakenedMaxLevel or 80
     end
     return Balance.MaxLevel or 60
 end
-
 local function stepAutoScrolls()
     if not cfg.AUTO_SCROLL then return end
     local d = getData()
     local team = d.team or {}
     local scrolls = d.scrolls or {}
-
     for _, fid in ipairs(team) do
         if d.owned and d.owned[fid] ~= nil then
             local lv = Defs.LevelOf(d, fid) or 1
@@ -566,15 +480,11 @@ local function stepAutoScrolls()
         end
     end
 end
-
--- ============================================================================
 -- 3. Auto Awaken Immediately When Level / Requirements Reached
--- ============================================================================
 local function stepAutoAwaken()
     if not cfg.AUTO_AWAKEN then return end
     local d = getData()
     if type(d.owned) ~= "table" then return end
-
     -- Prioritize active team first, then other owned units
     local order, seen = {}, {}
     for _, fid in ipairs(d.team or {}) do
@@ -586,7 +496,6 @@ local function stepAutoAwaken()
     for fid in pairs(d.owned) do
         if not seen[fid] then table.insert(order, fid) end
     end
-
     for _, fid in ipairs(order) do
         if not (d.evo and d.evo[fid] == true) then
             local ok, canAwk = pcall(Defs.CanAwaken, d, fid)
@@ -601,17 +510,13 @@ local function stepAutoAwaken()
         end
     end
 end
-
--- ============================================================================
 -- 4. Auto Duplicate Upgrade (Star / Grade Upgrade) Immediately
--- ============================================================================
 local function stepAutoDupe()
     if not cfg.AUTO_DUPE then return end
     local d = getData()
     local dupes = d.dupes
     if type(dupes) ~= "table" or type(d.owned) ~= "table" then return end
     local maxGrade = Balance.MaxGrade or 5
-
     for fid, cnt in pairs(dupes) do
         local left = tonumber(cnt) or 0
         local curStars = tonumber(d.owned[fid]) or 0
@@ -628,13 +533,8 @@ local function stepAutoDupe()
         end
     end
 end
-
--- ============================================================================
 -- 5. Auto Roll Gems for Mythic (Gems never < 20,000 + Stop at Target Mythics)
--- ============================================================================
--- ============================================================================
 -- 0A. Skip Tutorial, Auto Redeem Codes & Auto Claim (Daily / Quests / Achievements / Index)
--- ============================================================================
 local BUILTIN_CODES = {
     "40KCCU",
     "50KCCU",
@@ -647,7 +547,6 @@ local BUILTIN_CODES = {
     "350KCCU",
     "400KCCU",
 }
-
 local function stepAutoSpeed()
     if not cfg.AUTO_SPEED then return end
     local d = getData()
@@ -658,19 +557,16 @@ local function stepAutoSpeed()
         fire("Setting", "speed", want)
     end
 end
-
 local function stepSkipTutorial()
     if not cfg.AUTO_SKIP_TUTORIAL then return end
     local d = getData()
     local tut = tonumber(d.tut)
     if tut == nil or tut >= 2 then return end
-
     if tut == 0 then
         setDoing("skipping tutorial (claiming free x10)")
         invoke("Tutorial", "pull")
         task.wait(0.3)
     end
-
     setDoing("finishing tutorial (+500 bonus gems)")
     invoke("Tutorial", "done")
     pcall(function()
@@ -687,7 +583,6 @@ local function stepSkipTutorial()
     end)
     task.wait(0.25)
 end
-
 local function buildCodeList()
     local list = {}
     local seen = {}
@@ -704,16 +599,13 @@ local function buildCodeList()
     end
     return list
 end
-
 local function stepAutoCodes(forceRetry)
     if not cfg.AUTO_REDEEM_CODES and not forceRetry then return end
     if not forceRetry and (os.clock() - state.lastCodeCheckAt < 10) then return end
     state.lastCodeCheckAt = os.clock()
-
     local d = getData()
     local lv = tonumber(d.level) or 1
     local usedTable = type(d.codes) == "table" and d.codes or (type(d.usedCodes) == "table" and d.usedCodes or nil)
-
     for _, code in ipairs(buildCodeList()) do
         if usedTable and (usedTable[code] or usedTable[string.lower(code)]) then
             state.doneCodes[code] = true
@@ -738,13 +630,10 @@ local function stepAutoCodes(forceRetry)
         end
     end
 end
-
 local function stepAutoClaims()
     if os.clock() - state.lastClaimAt < 8 then return end
     state.lastClaimAt = os.clock()
-
     local d = getData()
-
     -- 1. Daily Login + Group Gift + Free Daily x10 Roll
     if cfg.AUTO_CLAIM_DAILY then
         local okCl, claimable = pcall(Meta.Claimable, d)
@@ -754,14 +643,12 @@ local function stepAutoClaims()
             task.wait(0.2)
             d = getData()
         end
-
         if not state.groupClaimTried and not d.groupGift then
             state.groupClaimTried = true
             invoke("Claim", "group")
             task.wait(0.15)
             d = getData()
         end
-
         pcall(function()
             if Defs.FreeLeft and BannerUI and BannerUI.Now then
                 if Defs.FreeLeft(d, BannerUI.Now()) <= 0 then
@@ -774,14 +661,12 @@ local function stepAutoClaims()
             end
         end)
     end
-
     -- 2. Daily Quests (Meta.Missions + Bonus)
     if cfg.AUTO_CLAIM_QUESTS and type(Meta.Missions) == "table" then
         local quest = type(d.quest) == "table" and d.quest or {}
         local prog = type(quest.prog) == "table" and quest.prog or {}
         local done = type(quest.done) == "table" and quest.done or {}
         local allDone = (#Meta.Missions > 0)
-
         for _, m in ipairs(Meta.Missions) do
             local isDone = (done[m.id] == true)
             if not isDone then
@@ -797,7 +682,6 @@ local function stepAutoClaims()
             end
             if not isDone then allDone = false end
         end
-
         if allDone and not quest.bonus then
             setDoing("claiming daily quest bonus")
             invoke("Claim", "bonus")
@@ -805,7 +689,6 @@ local function stepAutoClaims()
         end
         d = getData()
     end
-
     -- 3. Achievements (Meta.Achievements)
     if cfg.AUTO_CLAIM_ACHIEVEMENTS and type(Meta.Achievements) == "table" then
         local ms = type(d.ms) == "table" and d.ms or {}
@@ -824,7 +707,6 @@ local function stepAutoClaims()
         end
         d = getData()
     end
-
     -- 4. Fighter Collection Index Rewards (Meta.IndexRewards)
     if cfg.AUTO_CLAIM_INDEX and type(Meta.IndexRewards) == "table" then
         local ms = type(d.ms) == "table" and d.ms or {}
@@ -843,10 +725,7 @@ local function stepAutoClaims()
         end
     end
 end
-
--- ============================================================================
 -- 5. Summon System (10x / 50x + Custom Gem Thresholds + Mythic & Soul King)
--- ============================================================================
 local function countOwnedMythics(d)
     local count = 0
     for id in pairs(d.owned or {}) do
@@ -857,7 +736,6 @@ local function countOwnedMythics(d)
     end
     return count
 end
-
 local function countTotalSoulKings(d)
     local stack = Pets.SecretStack and Pets.SecretStack("soulking")
     local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
@@ -865,7 +743,6 @@ local function countTotalSoulKings(d)
     local dupeCount = tonumber(d.dupes and d.dupes["soulking"]) or 0
     return tradeCount + ownedCount + dupeCount
 end
-
 local function getRollCost(d, count)
     if Defs.SummonCost then
         local ok, c = pcall(Defs.SummonCost, d, count)
@@ -873,7 +750,6 @@ local function getRollCost(d, count)
     end
     return (count == 50) and 5000 or ((count == 10) and (Defs.Roll10Cost or 1000) or (Defs.RollCost or 100))
 end
-
 local function chooseRollBatch(d, gems, minKeepFloor)
     local preferred = (tonumber(cfg.ROLL_BATCH) == 50) and 50 or 10
     local prefCost = getRollCost(d, preferred)
@@ -888,11 +764,9 @@ local function chooseRollBatch(d, gems, minKeepFloor)
     end
     return nil, nil
 end
-
 local function executeSummonRoll(batch, reasonText)
     local waitGap = (Defs.SummonWait and Defs.SummonWait(batch)) or (batch == 50 and 2.05 or 1.05)
     if os.clock() - state.lastRollAt < waitGap then return false end
-
     setDoing(reasonText)
     state.lastRollAt = os.clock()
     local feat = (BannerUI and BannerUI.FeaturedNow and BannerUI.FeaturedNow()) or nil
@@ -910,11 +784,9 @@ local function executeSummonRoll(batch, reasonText)
     end
     return false
 end
-
 local function stepAutoSummon()
     local d = getData()
     local gems = tonumber(d.gems) or 0
-
     -- A. Mythic Summon (custom MIN_GEMS_KEEP + MYTHIC_CONTINUE_GEMS + TARGET_MYTHICS)
     if cfg.AUTO_ROLL_MYTHIC then
         local ownedMythics = countOwnedMythics(d)
@@ -922,11 +794,9 @@ local function stepAutoSummon()
         if ownedMythics < targetM then
             local keepFloor = math.max(0, tonumber(cfg.MIN_GEMS_KEEP) or 0)
             local startAbove = math.max(keepFloor, tonumber(cfg.MYTHIC_CONTINUE_GEMS) or keepFloor)
-
             if not state.rollingMythicBurst and gems >= startAbove then
                 state.rollingMythicBurst = true
             end
-
             if state.rollingMythicBurst then
                 local batch = chooseRollBatch(d, gems, keepFloor)
                 if batch and gems > keepFloor then
@@ -942,7 +812,6 @@ local function stepAutoSummon()
     else
         state.rollingMythicBurst = false
     end
-
     -- B. Soul King / Divine Summon (custom SOULKING_START_GEMS + SOULKING_CONTINUE_GEMS + TARGET_SOULKING)
     if cfg.AUTO_ROLL_SOULKING then
         local skCount = countTotalSoulKings(d)
@@ -950,11 +819,9 @@ local function stepAutoSummon()
         if skCount < targetSK then
             local keepFloor = math.max(0, tonumber(cfg.SOULKING_CONTINUE_GEMS) or 0)
             local startGems = math.max(keepFloor, tonumber(cfg.SOULKING_START_GEMS) or keepFloor)
-
             if not state.rollingSoulKingBurst and gems >= startGems then
                 state.rollingSoulKingBurst = true
             end
-
             if state.rollingSoulKingBurst then
                 local batch = chooseRollBatch(d, gems, keepFloor)
                 if batch and gems > keepFloor then
@@ -971,10 +838,7 @@ local function stepAutoSummon()
         state.rollingSoulKingBurst = false
     end
 end
-
--- ============================================================================
 -- 8. Auto Equip Best Gear + Auto Upgrade Team Gear + Auto Sell Gear + 5h Taiyaki
--- ============================================================================
 local function scoreGear(piece)
     if type(piece) ~= "table" then return -1 end
     local okP, pwr = pcall(Equip.Power, piece)
@@ -983,7 +847,6 @@ local function scoreGear(piece)
     local l = tonumber(piece.l) or 0
     return (r * 1e6) + ((okP and tonumber(pwr) or 0) * 1e3) + ((okQ and tonumber(qual) or 0) * 10) + l
 end
-
 local function activeGemKeepFloor(d)
     local floorVal = 0
     if cfg.AUTO_ROLL_MYTHIC and countOwnedMythics(d) < (tonumber(cfg.TARGET_MYTHICS) or 4) then
@@ -994,13 +857,11 @@ local function activeGemKeepFloor(d)
     end
     return floorVal
 end
-
 local function stepAutoGear()
     local d = getData()
     local team = d.team or {}
     local gearBag = d.gear
     if #team == 0 or type(gearBag) ~= "table" then return end
-
     if cfg.AUTO_GEAR then
         local allPieces = {}
         for gid, g in pairs(gearBag) do
@@ -1012,15 +873,12 @@ local function stepAutoGear()
             if a.score ~= b.score then return a.score > b.score end
             return tostring(a.id) < tostring(b.id)
         end)
-
         local claimed = {}
         local slotsPerFighter = Meta.GearSlots or 2
-
         for _, fid in ipairs(team) do
             if d.owned and d.owned[fid] ~= nil then
                 local usedTypes = {}
                 local curWorn = (d.equip and d.equip[fid]) or {}
-
                 for slot = 1, slotsPerFighter do
                     local best = nil
                     for _, cand in ipairs(allPieces) do
@@ -1029,14 +887,12 @@ local function stepAutoGear()
                             break
                         end
                     end
-
                     if best then
                         claimed[best.id] = true
                         usedTypes[best.t] = true
                         local curId = curWorn[slot]
                         local curPiece = curId and gearBag[curId]
                         local curScore = curPiece and scoreGear(curPiece) or -1
-
                         if curId ~= best.id and best.score > curScore then
                             setDoing(string.format("equipping best gear on %s (slot %d)", fid, slot))
                             local res = invoke("Gear", "equip", fid, slot, best.id)
@@ -1052,13 +908,11 @@ local function stepAutoGear()
             end
         end
     end
-
     if cfg.AUTO_GEAR_UPGRADE then
         d = getData()
         gearBag = d.gear or {}
         local maxLv = Meta.GearMaxLevel or 5
         local minGemFloor = activeGemKeepFloor(d)
-
         for _, fid in ipairs(d.team or {}) do
             local worn = d.equip and d.equip[fid]
             if type(worn) == "table" then
@@ -1087,19 +941,15 @@ local function stepAutoGear()
         end
     end
 end
-
 local function stepAutoSellGear()
     if not cfg.AUTO_SELL_GEAR then return end
     if os.clock() - state.lastSellGearAt < 4 then return end
     state.lastSellGearAt = os.clock()
-
     local d = getData()
     local gearBag = d.gear
     if type(gearBag) ~= "table" then return end
-
     local rarMap = type(cfg.SELL_RARITIES) == "table" and cfg.SELL_RARITIES or {}
     local grdMap = type(cfg.SELL_GRADES) == "table" and cfg.SELL_GRADES or {}
-
     local toSell = {}
     for gid, piece in pairs(gearBag) do
         if type(piece) == "table" and not piece.lk then
@@ -1117,41 +967,33 @@ local function stepAutoSellGear()
             end
         end
     end
-
     if #toSell > 0 then
         setDoing(string.format("auto selling %d gear pieces", #toSell))
         invoke("Gear", "salvagemany", toSell)
         task.wait(0.2)
     end
 end
-
 local function stepAutoTaiyaki()
     if not cfg.AUTO_TAIYAKI then return end
     if os.clock() - state.lastTaiyakiAt < 6 then return end
     state.lastTaiyakiAt = os.clock()
-
     local d = getData()
     local maxTime = tonumber(Ramen.MaxTime) or 18000 -- 5 hours (18,000s)
     local dur = tonumber(Ramen.Duration) or 3600     -- 1 hour per Taiyaki (3,600s)
     local topUpThreshold = maxTime - dur             -- 14,400s (4h): whenever <= 4h, +1 Taiyaki stacks cleanly up to 5h!
-
     local okM, curMeal, leftSec = pcall(Ramen.Meal, d)
     if not okM then curMeal, leftSec = nil, 0 end
     leftSec = tonumber(leftSec) or 0
-
     local isTaiyaki = (type(curMeal) == "table" and curMeal.id == "taiyaki")
     -- If Cosmic Parfait (+25% gems) is currently active, let it run until it finishes rather than overwriting a stronger gem buff
     if type(curMeal) == "table" and curMeal.id == "parfait" and leftSec > 0 then
         return
     end
-
     if isTaiyaki and leftSec > topUpThreshold then
         return -- Already stacked > 4h (up to 5h)
     end
-
     local slotsNeeded = isTaiyaki and math.max(1, math.floor((maxTime - leftSec) / dur)) or math.floor(maxTime / dur)
     local inBag = (Ramen.Food and Ramen.Food(d, "taiyaki")) or 0
-
     if inBag < slotsNeeded and Ramen.MaxCook then
         local canCook = tonumber(Ramen.MaxCook(d, "taiyaki")) or 0
         if canCook > 0 then
@@ -1167,7 +1009,6 @@ local function stepAutoTaiyaki()
             end
         end
     end
-
     -- Eat Taiyaki repeatedly until stacked to 5 hours (or bag runs out)
     local guard = 0
     while running and cfg.AUTO_TAIYAKI and inBag > 0 and guard < 6 do
@@ -1190,17 +1031,13 @@ local function stepAutoTaiyaki()
         end
     end
 end
-
--- ============================================================================
 -- 6 & 7. Battle Mode Controller: Standalone Raid OR Story <-> Infinite Loop
--- ============================================================================
 local DIFF_PROG_KEYS = {
     [1] = "story",
     [2] = "storyHard",
     [3] = "storyNight",
     [4] = "storyAbyss",
 }
-
 local function getStoryProgTable(d, diff)
     if Story.Prog then
         local ok, t = pcall(Story.Prog, d, diff)
@@ -1209,13 +1046,11 @@ local function getStoryProgTable(d, diff)
     local key = DIFF_PROG_KEYS[diff] or "story"
     return type(d[key]) == "table" and d[key] or {}
 end
-
 findNextStoryTarget = function(d)
     local maxStages = #(Story.Stages or {})
     if maxStages == 0 then maxStages = 65 end
     local maxDiffs = #(Story.Diffs or { 1 })
     if maxDiffs == 0 then maxDiffs = 4 end
-
     for diff = 1, maxDiffs do
         local okUnl, unlocked = pcall(Story.DiffUnlocked, d, diff)
         if diff == 1 or (okUnl and unlocked == true) then
@@ -1231,11 +1066,9 @@ findNextStoryTarget = function(d)
     end
     return nil, nil
 end
-
 local function stepBattleModes()
     local d = getData()
     if #(d.team or {}) == 0 then return end
-
     -- 7. Standalone Raid Option: When RAID_MODE is ON, Point 6 (FARM_MODE) is 100% stopped!
     if cfg.RAID_MODE then
         setStoryAutoNext(false)
@@ -1249,7 +1082,6 @@ local function stepBattleModes()
             setDoing(string.format("in raid: %s (%s)", getRaidBossName(cfg.RAID_BOSS), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL"))
             return
         end
-
         local diff = math.clamp(tonumber(cfg.RAID_DIFF) or 1, 1, 3)
         local bossId = cfg.RAID_BOSS or "raid_gun"
         setDoing(string.format("starting raid: %s (%s)", getRaidBossName(bossId), RAID_DIFF_NAMES[diff]))
@@ -1272,21 +1104,18 @@ local function stepBattleModes()
         end
         return
     end
-
     -- If Raid mode was just turned OFF while sitting in Raid lobby, leave Raid cleanly
     if state.battleMode == "raid" and not state.battleActive then
         invoke("Raid", "leave")
         state.battleMode = "infinite"
         task.wait(0.3)
     end
-
     -- 6A. Manual Mode (หยุดระบบสลับโหมดข้อ 6 ให้ผู้เล่นเลือกฟาร์มเอง)
     if cfg.FARM_MODE == "MANUAL" then
         setStoryAutoNext(false)
         setDoing("manual farm mode (เลือกโหมดเล่นเอง)")
         return
     end
-
     -- 6B. Infinite Only Option
     if cfg.FARM_MODE == "INFINITE_ONLY" then
         setStoryAutoNext(false)
@@ -1301,19 +1130,16 @@ local function stepBattleModes()
         end
         return
     end
-
     -- 6C. Story Auto-Next <-> Infinite Loop by Recommended Power
     if state.battleMode == "story" and state.battleActive then
         setStoryAutoNext(true)
         setDoing(string.format("fighting Story #%s (Auto-Next ON)", tostring(state.currentStage or "?")))
         return
     end
-
     -- Debounce right after starting a stage so we never restart the same stage mid-load
     if os.clock() - (state.lastStoryStartAt or 0) < 4 then
         return
     end
-
     local nextStage, diff = findNextStoryTarget(d)
     if not nextStage then
         setStoryAutoNext(false)
@@ -1325,14 +1151,11 @@ local function stepBattleModes()
         setDoing("all unlocked Story cleared -> farming Infinite")
         return
     end
-
     local myPower = Meta.TeamPower(d) or 0
     local okRec, recPower = pcall(Story.RecPower, nextStage, diff)
     recPower = (okRec and tonumber(recPower)) or 0
-
     local blockedByDefeat = (state.blockedStage == nextStage and state.blockedDiff == diff)
         and (myPower <= (state.blockedPower or 0))
-
     if myPower >= recPower and not blockedByDefeat then
         setDoing(string.format("entering Story #%d (PWR %s >= REC %s)", nextStage, fmtShort(myPower), fmtShort(recPower)))
         setStoryAutoNext(true)
@@ -1364,30 +1187,16 @@ local function stepBattleModes()
         end
     end
 end
-
--- ============================================================================
 -- 9. NAREE DIWA Pixel UI (Matching Reference Layout & Real In-Game Sprites)
--- ============================================================================
 local PIXEL_FONT = (typeof(UIKit.FONT) == "EnumItem" and UIKit.FONT) or Enum.Font.Arcade
 local COL = {
-    bg     = Color3.fromRGB(16, 17, 22),
-    panel  = Color3.fromRGB(24, 25, 32),
-    card   = Color3.fromRGB(18, 19, 25),
-    header = Color3.fromRGB(54, 32, 20),
-    border = Color3.fromRGB(62, 65, 80),
-    gold   = Color3.fromRGB(255, 205, 65),
-    cyan   = Color3.fromRGB(85, 225, 255),
-    green  = Color3.fromRGB(85, 235, 110),
-    orange = Color3.fromRGB(255, 155, 45),
-    purple = Color3.fromRGB(175, 80, 255),
-    pink   = Color3.fromRGB(255, 110, 195),
-    red    = Color3.fromRGB(210, 60, 65),
-    blue   = Color3.fromRGB(65, 110, 190),
-    grey   = Color3.fromRGB(72, 74, 86),
-    dim    = Color3.fromRGB(150, 155, 172),
+    bg     = Color3.fromRGB(16, 17, 22), panel  = Color3.fromRGB(24, 25, 32), card   = Color3.fromRGB(18, 19, 25),
+    header = Color3.fromRGB(54, 32, 20), border = Color3.fromRGB(62, 65, 80), gold   = Color3.fromRGB(255, 205, 65),
+    cyan   = Color3.fromRGB(85, 225, 255), green  = Color3.fromRGB(85, 235, 110), orange = Color3.fromRGB(255, 155, 45),
+    purple = Color3.fromRGB(175, 80, 255), pink   = Color3.fromRGB(255, 110, 195), red    = Color3.fromRGB(210, 60, 65),
+    blue   = Color3.fromRGB(65, 110, 190), grey   = Color3.fromRGB(72, 74, 86), dim    = Color3.fromRGB(150, 155, 172),
     white  = Color3.fromRGB(244, 245, 250),
 }
-
 local CHAR_RARITY_COL = {
     [1] = Color3.fromRGB(95, 165, 255),  -- Rare
     [2] = Color3.fromRGB(180, 85, 255),  -- Epic
@@ -1396,7 +1205,6 @@ local CHAR_RARITY_COL = {
     [5] = Color3.fromRGB(85, 235, 255),  -- Secret
     [6] = Color3.fromRGB(255, 130, 225), -- Divine
 }
-
 local GEAR_RARITY_COL = {
     [1] = Color3.fromRGB(140, 145, 160), -- Common
     [2] = Color3.fromRGB(90, 200, 120),  -- Rare
@@ -1407,7 +1215,6 @@ local GEAR_RARITY_COL = {
     [7] = Color3.fromRGB(85, 235, 255),  -- Secret
     [8] = Color3.fromRGB(255, 130, 225), -- Divine
 }
-
 local PET_RARITY_COL = {
     [1] = Color3.fromRGB(85, 155, 235),  -- Rare
     [2] = Color3.fromRGB(175, 85, 255),  -- Epic
@@ -1416,7 +1223,6 @@ local PET_RARITY_COL = {
     [5] = Color3.fromRGB(85, 235, 255),  -- Secret
     [6] = Color3.fromRGB(255, 130, 225), -- Divine
 }
-
 -- Destroy any old stuck HamsterDiwaUI / NareeDiwaUI across PlayerGui, CoreGui, RobloxGui, and gethui()
 local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 local function purgeOldGuis()
@@ -1445,15 +1251,12 @@ local function purgeOldGuis()
     end
 end
 purgeOldGuis()
-
 local gui = Instance.new("ScreenGui")
 gui.Name = "NareeDiwaUI"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
 gui.DisplayOrder = 950
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = playerGui
-
 local function mk(cls, props, parent)
     local obj = Instance.new(cls)
     if obj:IsA("GuiObject") and props and props.ZIndex == nil then
@@ -1467,34 +1270,23 @@ local function mk(cls, props, parent)
     if parent then obj.Parent = parent end
     return obj
 end
-
 local function addStroke(parent, color, thickness)
     return mk("UIStroke", {
-        Color = color or COL.border,
-        Thickness = thickness or 2,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Color = color or COL.border, Thickness = thickness or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, parent)
 end
-
 local THAI_FONT = Enum.Font.GothamBold
-
 local function hasThaiText(s)
     return type(s) == "string" and string.find(s, "\224\184") ~= nil or (type(s) == "string" and string.find(s, "\224\185") ~= nil)
 end
-
 local function mkLabel(parent, text, size, color, xAlign)
     local baseZ = (parent and parent:IsA("GuiObject") and parent.ZIndex or 20) + 2
     local isThai = hasThaiText(text)
     local lbl = mk("TextLabel", {
-        BackgroundTransparency = 1,
-        Text = text or "",
-        Font = isThai and THAI_FONT or PIXEL_FONT,
-        TextSize = (size or 13) + (isThai and 4 or 2),
-        TextColor3 = color or COL.white,
-        TextXAlignment = xAlign or Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        ZIndex = baseZ,
+        BackgroundTransparency = 1, Text = text or "", Font = isThai and THAI_FONT or PIXEL_FONT,
+        TextSize = (size or 13) + (isThai and 4 or 2), TextColor3 = color or COL.white,
+        TextXAlignment = xAlign or Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = baseZ,
     }, parent)
     mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.6 }, lbl)
     -- Auto-switch font if .Text is dynamically changed to Thai later
@@ -1507,7 +1299,6 @@ local function mkLabel(parent, text, size, color, xAlign)
     end)
     return lbl
 end
-
 local function mkButton(parent, props)
     local baseZ = (parent and parent:IsA("GuiObject") and parent.ZIndex or 20) + 2
     local isThai = hasThaiText(props.Text)
@@ -1519,19 +1310,14 @@ local function mkButton(parent, props)
     mk("UIStroke", { Color = Color3.fromRGB(8, 8, 12), Thickness = 1.3 }, b)
     return b
 end
-
 local function putGameIcon(parent, iconKey, sizePx, posUDim2, zIdx)
     local useZ = zIdx or ((parent and parent:IsA("GuiObject") and parent.ZIndex or 20) + 2)
     local ok, res = pcall(function()
         local id = Assets.Id(iconKey)
         if type(id) == "string" and #id > 0 then
             return mk("ImageLabel", {
-                BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(sizePx, sizePx),
-                Position = posUDim2,
-                Image = id,
-                ScaleType = Enum.ScaleType.Fit,
-                ResampleMode = Enum.ResamplerMode.Pixelated,
+                BackgroundTransparency = 1, Size = UDim2.fromOffset(sizePx, sizePx), Position = posUDim2,
+                Image = id, ScaleType = Enum.ScaleType.Fit, ResampleMode = Enum.ResamplerMode.Pixelated,
                 ZIndex = useZ,
             }, parent)
         end
@@ -1539,12 +1325,10 @@ local function putGameIcon(parent, iconKey, sizePx, posUDim2, zIdx)
     end)
     return ok and res or nil
 end
-
 -- Responsive Window + UIScale + Floating Mini Pill (PC / Mobile / MuMu12 / LDPlayer)
 local UserInputService = game:GetService("UserInputService")
 local PORTRAIT_W, PORTRAIT_H = 516, 656
 local LANDSCAPE_W, LANDSCAPE_H = 840, 444
-
 local function isLandscapeActive()
     if cfg.UI_LAYOUT == "LANDSCAPE" then return true end
     if cfg.UI_LAYOUT == "PORTRAIT" then return false end
@@ -1553,34 +1337,23 @@ local function isLandscapeActive()
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
     return UserInputService.TouchEnabled or (vp.Y <= 740 and vp.X > vp.Y)
 end
-
 local win = mk("Frame", {
-    Name = "Window",
-    Size = UDim2.fromOffset(PORTRAIT_W, PORTRAIT_H),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.fromScale(0.5, 0.5),
-    BackgroundColor3 = COL.bg,
-    BorderSizePixel = 0,
+    Name = "Window", Size = UDim2.fromOffset(PORTRAIT_W, PORTRAIT_H), AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = COL.bg, BorderSizePixel = 0,
     Active = true,
 }, gui)
 addStroke(win, Color3.fromRGB(8, 8, 12), 3)
-
 local winScale = mk("UIScale", { Scale = 1 }, win)
-
 -- Floating Mini Pill when minimized (super convenient on Mobile / Emulator)
 local miniPill = mkButton(gui, {
-    Name = "MiniPill",
-    Size = UDim2.fromOffset(186, 38),
+    Name = "MiniPill", Size = UDim2.fromOffset(186, 38),
     Position = UDim2.new(0.5, -93, 0, 10),
     BackgroundColor3 = COL.header,
     Text = "NAREE DIWA [เปิด]",
-    TextSize = 13,
-    TextColor3 = COL.gold,
-    BorderSizePixel = 0,
+    TextSize = 13, TextColor3 = COL.gold, BorderSizePixel = 0,
     Visible = false,
 })
 addStroke(miniPill, COL.gold, 2)
-
 local function attachDrag(handleObj, targetObj, getScaleFn)
     local dragging, dragStart, startPos = false, nil, nil
     handleObj.InputBegan:Connect(function(inp)
@@ -1608,147 +1381,103 @@ local function attachDrag(handleObj, targetObj, getScaleFn)
     end))
 end
 attachDrag(miniPill, miniPill)
-
 local innerBorder = mk("Frame", {
     Size = UDim2.new(1, -4, 1, -4),
-    Position = UDim2.fromOffset(2, 2),
-    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1,
 }, win)
 addStroke(innerBorder, COL.border, 1)
-
 -- Drag logic via Header
 local header = mk("Frame", {
     Name = "Header",
     Size = UDim2.new(1, -6, 0, 40),
-    Position = UDim2.fromOffset(3, 3),
-    BackgroundColor3 = COL.header,
-    BorderSizePixel = 0,
+    Position = UDim2.fromOffset(3, 3), BackgroundColor3 = COL.header, BorderSizePixel = 0,
     Active = true,
 }, win)
 addStroke(header, COL.border, 1)
 attachDrag(header, win)
-
 -- Header Icon + "NAREE DIWA" + Layout Toggle + Zoom (- / % / +) + Minimize
 local hdrSpriteHolder = mk("Frame", {
-    Size = UDim2.fromOffset(26, 26),
-    Position = UDim2.fromOffset(8, 7),
-    BackgroundTransparency = 1,
+    Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(8, 7), BackgroundTransparency = 1,
     ClipsDescendants = true,
 }, header)
 pcall(function()
     PetsUI.Image(hdrSpriteHolder, "pet_fox", { Size = UDim2.fromScale(1, 1), ZIndex = hdrSpriteHolder.ZIndex + 2 })
 end)
-
 local titleLbl = mkLabel(header, "NAREE DIWA", 16, COL.gold, Enum.TextXAlignment.Left)
 titleLbl.Size = UDim2.fromOffset(180, 40)
 titleLbl.Position = UDim2.fromOffset(38, 0)
-
 local layoutToggleBtn = mkButton(header, {
     Size = UDim2.fromOffset(82, 28),
     Position = UDim2.new(1, -222, 0.5, -14),
-    BackgroundColor3 = COL.blue,
-    Text = "แนวนอน",
-    TextSize = 11,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    BackgroundColor3 = COL.blue, Text = "แนวนอน", TextSize = 11,
+    TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(layoutToggleBtn, COL.border, 1)
-
 local zoomMinusBtn = mkButton(header, {
     Size = UDim2.fromOffset(26, 28),
     Position = UDim2.new(1, -134, 0.5, -14),
     BackgroundColor3 = COL.panel,
     Text = "-",
-    TextSize = 14,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    TextSize = 14, TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(zoomMinusBtn, COL.border, 1)
-
 local zoomValLbl = mkLabel(header, "100%", 11, COL.cyan, Enum.TextXAlignment.Center)
 zoomValLbl.Size = UDim2.fromOffset(44, 28)
 zoomValLbl.Position = UDim2.new(1, -107, 0.5, -14)
-
 local zoomPlusBtn = mkButton(header, {
     Size = UDim2.fromOffset(26, 28),
     Position = UDim2.new(1, -62, 0.5, -14),
-    BackgroundColor3 = COL.panel,
-    Text = "+",
-    TextSize = 14,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    BackgroundColor3 = COL.panel, Text = "+", TextSize = 14,
+    TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(zoomPlusBtn, COL.border, 1)
-
 local minBtn = mkButton(header, {
     Size = UDim2.fromOffset(28, 28),
     Position = UDim2.new(1, -32, 0.5, -14),
-    BackgroundColor3 = COL.panel,
-    Text = "_",
-    TextSize = 14,
-    TextColor3 = COL.gold,
-    BorderSizePixel = 0,
+    BackgroundColor3 = COL.panel, Text = "_", TextSize = 14,
+    TextColor3 = COL.gold, BorderSizePixel = 0,
 })
 addStroke(minBtn, COL.border, 1)
-
 local body = mk("Frame", {
     Name = "Body",
     Size = UDim2.new(1, -20, 1, -54),
-    Position = UDim2.fromOffset(10, 48),
-    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(10, 48), BackgroundTransparency = 1,
 }, win)
-
 local function setMinimized(isMin)
     state.minimized = isMin
     win.Visible = not isMin
     miniPill.Visible = isMin
 end
-
 minBtn.Activated:Connect(function() setMinimized(true) end)
 miniPill.Activated:Connect(function() setMinimized(false) end)
-
--- ============================================================================
 -- PAGE 1: MAIN DASHBOARD
--- ============================================================================
 local mainPage = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, body)
-
 local plrNameLbl = mkLabel(mainPage, LocalPlayer.Name, 15, COL.white, Enum.TextXAlignment.Left)
 plrNameLbl.Size = UDim2.new(0.65, 0, 0, 20)
 plrNameLbl.Position = UDim2.fromOffset(2, 0)
-
 local plrLvLbl = mkLabel(mainPage, "LV 1", 15, COL.green, Enum.TextXAlignment.Right)
 plrLvLbl.Size = UDim2.new(0.35, -2, 0, 20)
 plrLvLbl.Position = UDim2.new(0.65, 0, 0, 0)
-
 local xpBarBg = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 14),
-    Position = UDim2.fromOffset(0, 23),
-    BackgroundColor3 = Color3.fromRGB(14, 16, 14),
+    Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 23), BackgroundColor3 = Color3.fromRGB(14, 16, 14),
     BorderSizePixel = 0,
 }, mainPage)
 addStroke(xpBarBg, Color3.fromRGB(10, 10, 12), 2)
-
 local xpSegs = {}
 for i = 1, 18 do
     xpSegs[i] = mk("Frame", {
         Size = UDim2.new(1 / 18, -2, 1, -4),
         Position = UDim2.new((i - 1) / 18, 1, 0, 2),
-        BackgroundColor3 = Color3.fromRGB(45, 58, 36),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(45, 58, 36), BorderSizePixel = 0,
     }, xpBarBg)
 end
-
 local xpValLbl = mkLabel(mainPage, "0 / 0 XP", 12, COL.green, Enum.TextXAlignment.Center)
 xpValLbl.Size = UDim2.new(1, 0, 0, 16)
 xpValLbl.Position = UDim2.fromOffset(0, 40)
-
 -- 6 Resource Cards (GEMS, ORE, CREST, SCROLL, EGGS, RED GUN)
 local resRow = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 86),
-    Position = UDim2.fromOffset(0, 60),
-    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 86), Position = UDim2.fromOffset(0, 60), BackgroundTransparency = 1,
 }, mainPage)
-
 local RES_DEFS = {
     { key = "gems",   label = "GEMS",    icon = "i_gem",     color = COL.cyan },
     { key = "ore",    label = "ORE",     icon = "h_ore",     color = COL.orange },
@@ -1762,257 +1491,174 @@ for i, rd in ipairs(RES_DEFS) do
     local card = mk("Frame", {
         Size = UDim2.new(1 / 6, -4, 1, 0),
         Position = UDim2.new((i - 1) / 6, 2, 0, 0),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0,
     }, resRow)
     addStroke(card, COL.border, 1)
-
     putGameIcon(card, rd.icon, 28, UDim2.new(0.5, -14, 0, 7), card.ZIndex + 2)
-
     local vLbl = mkLabel(card, "0", 13, COL.white, Enum.TextXAlignment.Center)
     vLbl.Size = UDim2.new(1, -4, 0, 18)
     vLbl.Position = UDim2.fromOffset(2, 43)
-
     local nLbl = mkLabel(card, rd.label, 10, rd.color, Enum.TextXAlignment.Center)
     nLbl.Size = UDim2.new(1, -4, 0, 14)
     nLbl.Position = UDim2.fromOffset(2, 65)
-
     resValueLabels[rd.key] = vLbl
 end
-
 -- Mode & 13 Chapter Progress Box
 local modeBox = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 100),
-    Position = UDim2.fromOffset(0, 154),
-    BackgroundColor3 = COL.card,
+    Size = UDim2.new(1, 0, 0, 100), Position = UDim2.fromOffset(0, 154), BackgroundColor3 = COL.card,
     BorderSizePixel = 0,
 }, mainPage)
 addStroke(modeBox, COL.border, 1)
-
 local modeTitleLbl = mkLabel(modeBox, "INFINITE MODE", 15, COL.cyan, Enum.TextXAlignment.Left)
 modeTitleLbl.Size = UDim2.new(1, -16, 0, 22)
 modeTitleLbl.Position = UDim2.fromOffset(8, 6)
-
 local bestWaveLbl = mkLabel(modeBox, "BEST WAVE 1", 12, COL.white, Enum.TextXAlignment.Left)
 bestWaveLbl.Size = UDim2.new(0.6, 0, 0, 18)
 bestWaveLbl.Position = UDim2.fromOffset(8, 28)
-
 local curWaveLbl = mkLabel(modeBox, "WAVE 1", 13, COL.cyan, Enum.TextXAlignment.Left)
 curWaveLbl.Size = UDim2.new(0.55, 0, 0, 18)
 curWaveLbl.Position = UDim2.fromOffset(8, 48)
-
 local teamPwrLbl = mkLabel(modeBox, "PWR 0", 13, COL.orange, Enum.TextXAlignment.Right)
 teamPwrLbl.Size = UDim2.new(0.45, -8, 0, 18)
 teamPwrLbl.Position = UDim2.new(0.55, 0, 0, 48)
-
 local chapRow = mk("Frame", {
     Size = UDim2.new(1, -16, 0, 18),
-    Position = UDim2.fromOffset(8, 73),
-    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(8, 73), BackgroundTransparency = 1,
 }, modeBox)
-
 local chapBlocks = {}
 for i = 1, 13 do
     local blk = mk("Frame", {
         Size = UDim2.new(1 / 13, -3, 1, 0),
         Position = UDim2.new((i - 1) / 13, 1, 0, 0),
-        BackgroundColor3 = Color3.fromRGB(52, 54, 66),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(52, 54, 66), BorderSizePixel = 0,
     }, chapRow)
     local num = mkLabel(blk, tostring(i), 10, COL.white, Enum.TextXAlignment.Center)
     num.Size = UDim2.fromScale(1, 1)
     chapBlocks[i] = blk
 end
-
 -- TEAM Section (4 Fighters + 1 Pet)
 local teamHdrLbl = mkLabel(mainPage, "TEAM", 13, COL.gold, Enum.TextXAlignment.Left)
 teamHdrLbl.Size = UDim2.fromOffset(120, 18)
 teamHdrLbl.Position = UDim2.fromOffset(2, 262)
-
 local mythicStatusLbl = mkLabel(mainPage, "MYTHIC 0/4", 11, COL.pink, Enum.TextXAlignment.Right)
 mythicStatusLbl.Size = UDim2.fromOffset(360, 18)
 mythicStatusLbl.Position = UDim2.new(1, -362, 0, 262)
-
 local teamRow = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 74),
-    Position = UDim2.fromOffset(0, 283),
-    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 74), Position = UDim2.fromOffset(0, 283), BackgroundTransparency = 1,
 }, mainPage)
-
 local teamCards = {}
 for i = 1, 5 do
     local c = mk("Frame", {
         Size = UDim2.new(0.2, -4, 1, 0),
         Position = UDim2.new((i - 1) * 0.2, 2, 0, 0),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0,
     }, teamRow)
     addStroke(c, COL.border, 1)
-
     local topL = mkLabel(c, "-", 10, COL.white, Enum.TextXAlignment.Center)
     topL.Size = UDim2.new(1, -6, 0, 18)
     topL.Position = UDim2.fromOffset(3, 6)
-
     local midL = mkLabel(c, i == 5 and "PET" or "0/60", 13, i == 5 and COL.pink or COL.green, Enum.TextXAlignment.Center)
     midL.Size = UDim2.new(1, -6, 0, 20)
     midL.Position = UDim2.fromOffset(3, 27)
-
     local botL = mkLabel(c, "S0", 11, COL.green, Enum.TextXAlignment.Center)
     botL.Size = UDim2.new(1, -6, 0, 16)
     botL.Position = UDim2.fromOffset(3, 50)
-
     teamCards[i] = { name = topL, mid = midL, bot = botL }
 end
-
 -- NOW DOING Purple Box
 local doingCard = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 74),
-    Position = UDim2.fromOffset(0, 365),
-    BackgroundColor3 = Color3.fromRGB(16, 4, 24),
+    Size = UDim2.new(1, 0, 0, 74), Position = UDim2.fromOffset(0, 365), BackgroundColor3 = Color3.fromRGB(16, 4, 24),
     BorderSizePixel = 0,
 }, mainPage)
 addStroke(doingCard, Color3.fromRGB(120, 45, 220), 2)
-
 local doingTitle = mkLabel(doingCard, "NOW DOING", 11, COL.pink, Enum.TextXAlignment.Left)
 doingTitle.Size = UDim2.fromOffset(140, 16)
 doingTitle.Position = UDim2.fromOffset(10, 6)
-
 local doingValLbl = mkLabel(doingCard, "initializing...", 13, COL.white, Enum.TextXAlignment.Left)
 doingValLbl.Size = UDim2.new(1, -20, 0, 22)
 doingValLbl.Position = UDim2.fromOffset(10, 25)
-
 local doingTimeLbl = mkLabel(doingCard, "for 0s", 11, COL.dim, Enum.TextXAlignment.Left)
 doingTimeLbl.Size = UDim2.fromOffset(140, 16)
 doingTimeLbl.Position = UDim2.fromOffset(10, 50)
-
 -- Session Stats Footer
 local statsCard = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 76),
-    Position = UDim2.fromOffset(0, 447),
-    BackgroundColor3 = COL.card,
+    Size = UDim2.new(1, 0, 0, 76), Position = UDim2.fromOffset(0, 447), BackgroundColor3 = COL.card,
     BorderSizePixel = 0,
 }, mainPage)
 addStroke(statsCard, COL.border, 1)
-
 local timeValLbl = mkLabel(statsCard, "TIME 00:00:00", 12, COL.white, Enum.TextXAlignment.Left)
 timeValLbl.Size = UDim2.new(0.55, 0, 0, 18)
 timeValLbl.Position = UDim2.fromOffset(10, 7)
-
 local gemDiffLbl = mkLabel(statsCard, "+0 GEM", 12, COL.cyan, Enum.TextXAlignment.Right)
 gemDiffLbl.Size = UDim2.new(0.45, -10, 0, 18)
 gemDiffLbl.Position = UDim2.new(0.55, 0, 0, 7)
-
 local wlValLbl = mkLabel(statsCard, "W 0   L 0", 12, COL.green, Enum.TextXAlignment.Left)
 wlValLbl.Size = UDim2.new(0.55, 0, 0, 18)
 wlValLbl.Position = UDim2.fromOffset(10, 29)
-
 local bestWShortLbl = mkLabel(statsCard, "BEST W1", 12, COL.orange, Enum.TextXAlignment.Right)
 bestWShortLbl.Size = UDim2.new(0.45, -10, 0, 18)
 bestWShortLbl.Position = UDim2.new(0.55, 0, 0, 29)
-
 local gemRateLbl = mkLabel(statsCard, "0 gem/hr  -  run 00:00:00", 11, COL.dim, Enum.TextXAlignment.Left)
 gemRateLbl.Size = UDim2.new(1, -20, 0, 16)
 gemRateLbl.Position = UDim2.fromOffset(10, 52)
-
 -- Bottom 3 Buttons Container: ตั้งค่า | ไอเท็ม | หยุดสคริปต์
 local bottomBtnRow = mk("Frame", {
     Size = UDim2.new(1, 0, 0, 44),
     Position = UDim2.new(0, 0, 1, -44),
     BackgroundTransparency = 1,
 }, mainPage)
-
 local btnOpenSettings = mkButton(bottomBtnRow, {
     Size = UDim2.new(1 / 3, -4, 1, 0),
-    Position = UDim2.new(0, 0, 0, 0),
-    BackgroundColor3 = COL.grey,
-    Text = "ตั้งค่า",
-    TextSize = 15,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = COL.grey, Text = "ตั้งค่า",
+    TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(btnOpenSettings, COL.border, 1)
-
 local btnOpenItems = mkButton(bottomBtnRow, {
     Size = UDim2.new(1 / 3, -4, 1, 0),
-    Position = UDim2.new(1 / 3, 2, 0, 0),
-    BackgroundColor3 = COL.blue,
-    Text = "ไอเท็ม",
-    TextSize = 15,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    Position = UDim2.new(1 / 3, 2, 0, 0), BackgroundColor3 = COL.blue, Text = "ไอเท็ม",
+    TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(btnOpenItems, COL.border, 1)
-
 local btnStopScript = mkButton(bottomBtnRow, {
     Size = UDim2.new(1 / 3, -4, 1, 0),
-    Position = UDim2.new(2 / 3, 4, 0, 0),
-    BackgroundColor3 = COL.red,
-    Text = "หยุดสคริปต์",
-    TextSize = 15,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    Position = UDim2.new(2 / 3, 4, 0, 0), BackgroundColor3 = COL.red, Text = "หยุดสคริปต์",
+    TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(btnStopScript, COL.border, 1)
-
 -- Landscape Right-Side Quick Info & Shortcut Box (Mobile / Emulator Friendly)
 local quickBox = mk("Frame", {
-    Size = UDim2.new(0.495, 0, 0, 138),
-    Position = UDim2.new(0.505, 0, 0, 248),
-    BackgroundColor3 = COL.card,
-    BorderSizePixel = 0,
-    Visible = false,
+    Size = UDim2.new(0.495, 0, 0, 138), Position = UDim2.new(0.505, 0, 0, 248), BackgroundColor3 = COL.card,
+    BorderSizePixel = 0, Visible = false,
 }, mainPage)
 addStroke(quickBox, COL.border, 1)
-
 local quickInfoLbl = mkLabel(quickBox, "SPEED 2X  |  ROLL 10X", 13, COL.gold, Enum.TextXAlignment.Left)
 quickInfoLbl.Size = UDim2.new(1, -16, 0, 24)
 quickInfoLbl.Position = UDim2.fromOffset(10, 6)
-
 local qBtnFarm = mkButton(quickBox, {
     Size = UDim2.new(0.5, -10, 0, 44),
-    Position = UDim2.new(0, 8, 0, 36),
-    BackgroundColor3 = COL.panel,
-    Text = "สลับโหมดฟาร์ม",
-    TextSize = 13,
-    TextColor3 = COL.cyan,
-    BorderSizePixel = 0,
+    Position = UDim2.new(0, 8, 0, 36), BackgroundColor3 = COL.panel, Text = "สลับโหมดฟาร์ม",
+    TextSize = 13, TextColor3 = COL.cyan, BorderSizePixel = 0,
 })
 addStroke(qBtnFarm, COL.border, 1)
-
 local qBtnRaid = mkButton(quickBox, {
     Size = UDim2.new(0.5, -10, 0, 44),
-    Position = UDim2.new(0.5, 2, 0, 36),
-    BackgroundColor3 = COL.panel,
-    Text = "RAID: OFF",
-    TextSize = 13,
-    TextColor3 = COL.orange,
-    BorderSizePixel = 0,
+    Position = UDim2.new(0.5, 2, 0, 36), BackgroundColor3 = COL.panel, Text = "RAID: OFF",
+    TextSize = 13, TextColor3 = COL.orange, BorderSizePixel = 0,
 })
 addStroke(qBtnRaid, COL.border, 1)
-
 local qBtnRollBatch = mkButton(quickBox, {
     Size = UDim2.new(0.5, -10, 0, 44),
-    Position = UDim2.new(0, 8, 0, 86),
-    BackgroundColor3 = COL.panel,
-    Text = "สุ่ม: 10x",
-    TextSize = 13,
-    TextColor3 = COL.pink,
-    BorderSizePixel = 0,
+    Position = UDim2.new(0, 8, 0, 86), BackgroundColor3 = COL.panel, Text = "สุ่ม: 10x",
+    TextSize = 13, TextColor3 = COL.pink, BorderSizePixel = 0,
 })
 addStroke(qBtnRollBatch, COL.border, 1)
-
 local qBtnHide = mkButton(quickBox, {
     Size = UDim2.new(0.5, -10, 0, 44),
-    Position = UDim2.new(0.5, 2, 0, 86),
-    BackgroundColor3 = COL.header,
-    Text = "พับเก็บหน้าต่าง",
-    TextSize = 13,
-    TextColor3 = COL.gold,
-    BorderSizePixel = 0,
+    Position = UDim2.new(0.5, 2, 0, 86), BackgroundColor3 = COL.header, Text = "พับเก็บหน้าต่าง",
+    TextSize = 13, TextColor3 = COL.gold, BorderSizePixel = 0,
 })
 addStroke(qBtnHide, COL.gold, 1)
 qBtnHide.Activated:Connect(function() setMinimized(true) end)
-
 -- Dynamic Layout Engine: switches seamlessly between LANDSCAPE (แนวนอน) & PORTRAIT (แนวตั้ง) + Auto Fit Screen
 local function applyWindowScaleAndLayout()
     local land = isLandscapeActive()
@@ -2021,52 +1667,40 @@ local function applyWindowScaleAndLayout()
     win.Size = UDim2.fromOffset(targetW, targetH)
     layoutToggleBtn.Text = land and "แนวตั้ง" or "แนวนอน"
     layoutToggleBtn.BackgroundColor3 = land and COL.purple or COL.blue
-
     local userPct = math.clamp(tonumber(cfg.UI_SCALE) or 100, 65, 140)
     cfg.UI_SCALE = userPct
     zoomValLbl.Text = tostring(math.floor(userPct)) .. "%"
-
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
     local fitX = (vp.X * 0.95) / targetW
     local fitY = (vp.Y * 0.92) / targetH
     local autoFit = math.min(1, fitX, fitY)
     winScale.Scale = math.clamp(autoFit * (userPct / 100), 0.42, 1.45)
-
     if land then
         -- 2-Column Horizontal Layout (ideal for Mobile / MuMu12 / LDPlayer)
         plrNameLbl.Size = UDim2.new(0.32, 0, 0, 22)
         plrNameLbl.Position = UDim2.fromOffset(2, 0)
         plrLvLbl.Size = UDim2.new(0.165, -2, 0, 22)
         plrLvLbl.Position = UDim2.new(0.32, 0, 0, 0)
-
         xpBarBg.Size = UDim2.new(0.485, 0, 0, 14)
         xpBarBg.Position = UDim2.fromOffset(0, 24)
         xpValLbl.Size = UDim2.new(0.485, 0, 0, 16)
         xpValLbl.Position = UDim2.fromOffset(0, 40)
-
         resRow.Size = UDim2.new(0.485, 0, 0, 86)
         resRow.Position = UDim2.fromOffset(0, 60)
-
         doingCard.Size = UDim2.new(0.485, 0, 0, 84)
         doingCard.Position = UDim2.fromOffset(0, 152)
-
         statsCard.Size = UDim2.new(0.485, 0, 0, 84)
         statsCard.Position = UDim2.fromOffset(0, 242)
-
         bottomBtnRow.Size = UDim2.new(0.485, 0, 0, 46)
         bottomBtnRow.Position = UDim2.new(0, 0, 1, -46)
-
         modeBox.Size = UDim2.new(0.495, 0, 0, 108)
         modeBox.Position = UDim2.new(0.505, 0, 0, 0)
-
         teamHdrLbl.Position = UDim2.new(0.505, 2, 0, 116)
         mythicStatusLbl.Size = UDim2.new(0.495, -62, 0, 20)
         mythicStatusLbl.Position = UDim2.new(0.505, 60, 0, 116)
-
         teamRow.Size = UDim2.new(0.495, 0, 0, 96)
         teamRow.Position = UDim2.new(0.505, 0, 0, 140)
-
         quickBox.Visible = true
     else
         -- Classic Portrait Layout
@@ -2074,154 +1708,107 @@ local function applyWindowScaleAndLayout()
         plrNameLbl.Position = UDim2.fromOffset(2, 0)
         plrLvLbl.Size = UDim2.new(0.35, -2, 0, 22)
         plrLvLbl.Position = UDim2.new(0.65, 0, 0, 0)
-
         xpBarBg.Size = UDim2.new(1, 0, 0, 14)
         xpBarBg.Position = UDim2.fromOffset(0, 24)
         xpValLbl.Size = UDim2.new(1, 0, 0, 16)
         xpValLbl.Position = UDim2.fromOffset(0, 41)
-
         resRow.Size = UDim2.new(1, 0, 0, 88)
         resRow.Position = UDim2.fromOffset(0, 62)
-
         modeBox.Size = UDim2.new(1, 0, 0, 104)
         modeBox.Position = UDim2.fromOffset(0, 158)
-
         teamHdrLbl.Position = UDim2.fromOffset(2, 270)
         mythicStatusLbl.Size = UDim2.new(1, -68, 0, 20)
         mythicStatusLbl.Position = UDim2.fromOffset(66, 270)
-
         teamRow.Size = UDim2.new(1, 0, 0, 82)
         teamRow.Position = UDim2.fromOffset(0, 294)
-
         doingCard.Size = UDim2.new(1, 0, 0, 80)
         doingCard.Position = UDim2.fromOffset(0, 384)
-
         statsCard.Size = UDim2.new(1, 0, 0, 82)
         statsCard.Position = UDim2.fromOffset(0, 472)
-
         bottomBtnRow.Size = UDim2.new(1, 0, 0, 44)
         bottomBtnRow.Position = UDim2.new(0, 0, 1, -44)
-
         quickBox.Visible = false
     end
 end
-
 layoutToggleBtn.Activated:Connect(function()
     cfg.UI_LAYOUT = isLandscapeActive() and "PORTRAIT" or "LANDSCAPE"
     applyWindowScaleAndLayout()
     saveConfig()
 end)
-
 zoomMinusBtn.Activated:Connect(function()
     cfg.UI_SCALE = math.max(65, (tonumber(cfg.UI_SCALE) or 100) - 10)
     applyWindowScaleAndLayout()
     saveConfig()
 end)
-
 zoomPlusBtn.Activated:Connect(function()
     cfg.UI_SCALE = math.min(140, (tonumber(cfg.UI_SCALE) or 100) + 10)
     applyWindowScaleAndLayout()
     saveConfig()
 end)
-
 if workspace.CurrentCamera then
     table.insert(connections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyWindowScaleAndLayout))
 end
 applyWindowScaleAndLayout()
-
--- ============================================================================
 -- PAGE 2: INVENTORY VIEWER (ITEMS / CHARS / GEAR / PETS)
--- ============================================================================
 local itemsPage = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, body)
-
 local invCountTitle = mkLabel(itemsPage, "ITEMS  (0)", 15, COL.gold, Enum.TextXAlignment.Left)
 invCountTitle.Size = UDim2.fromOffset(260, 26)
 invCountTitle.Position = UDim2.fromOffset(2, 0)
-
 local btnBackFromItems = mkButton(itemsPage, {
     Size = UDim2.fromOffset(92, 26),
     Position = UDim2.new(1, -92, 0, 0),
-    BackgroundColor3 = COL.red,
-    Text = "กลับ",
-    TextSize = 14,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    BackgroundColor3 = COL.red, Text = "กลับ", TextSize = 14,
+    TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(btnBackFromItems, COL.border, 1)
-
 local invTabs = {}
 for idx, tabName in ipairs({ "ITEMS", "CHARS", "GEAR", "PETS" }) do
     local b = mkButton(itemsPage, {
         Size = UDim2.new(0.25, -4, 0, 30),
         Position = UDim2.new((idx - 1) * 0.25, 2, 0, 32),
-        BackgroundColor3 = tabName == "ITEMS" and Color3.fromRGB(150, 120, 36) or COL.grey,
-        Text = tabName,
-        TextSize = 13,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        BackgroundColor3 = tabName == "ITEMS" and Color3.fromRGB(150, 120, 36) or COL.grey, Text = tabName,
+        TextSize = 13, TextColor3 = COL.white, BorderSizePixel = 0,
     })
     addStroke(b, COL.border, 1)
     invTabs[tabName] = b
 end
-
 local searchInput = mk("TextBox", {
     Size = UDim2.new(1, -4, 0, 28),
-    Position = UDim2.fromOffset(2, 68),
-    BackgroundColor3 = COL.card,
-    PlaceholderText = "ค้นหาไอเท็ม / ตัวละคร / gear / pet ...",
-    PlaceholderColor3 = COL.dim,
-    Text = "",
-    Font = PIXEL_FONT,
-    TextSize = 12,
-    TextColor3 = COL.white,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    ClearTextOnFocus = false,
-    BorderSizePixel = 0,
+    Position = UDim2.fromOffset(2, 68), BackgroundColor3 = COL.card,
+    PlaceholderText = "ค้นหาไอเท็ม / ตัวละคร / gear / pet ...", PlaceholderColor3 = COL.dim, Text = "",
+    Font = PIXEL_FONT, TextSize = 12, TextColor3 = COL.white,
+    TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, BorderSizePixel = 0,
 }, itemsPage)
 addStroke(searchInput, COL.border, 1)
 mk("UIPadding", { PaddingLeft = UDim.new(0, 10) }, searchInput)
-
 local invGridScroll = mk("ScrollingFrame", {
     Size = UDim2.new(1, -4, 1, -104),
-    Position = UDim2.fromOffset(2, 102),
-    BackgroundColor3 = Color3.fromRGB(10, 11, 15),
-    BorderSizePixel = 0,
-    ScrollBarThickness = 5,
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
+    Position = UDim2.fromOffset(2, 102), BackgroundColor3 = Color3.fromRGB(10, 11, 15), BorderSizePixel = 0,
+    ScrollBarThickness = 5, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0),
 }, itemsPage)
 addStroke(invGridScroll, COL.border, 1)
-
 mk("UIGridLayout", {
-    CellSize = UDim2.fromOffset(92, 118),
-    CellPadding = UDim2.fromOffset(6, 6),
-    SortOrder = Enum.SortOrder.LayoutOrder,
+    CellSize = UDim2.fromOffset(92, 118), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder,
 }, invGridScroll)
 mk("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, invGridScroll)
-
 local function populateInventoryGrid()
     for _, ch in ipairs(invGridScroll:GetChildren()) do
         if ch:IsA("Frame") then ch:Destroy() end
     end
-
     local d = getData()
     local q = string.lower(searchInput.Text or "")
     local list = {}
-
     if state.invTab == "ITEMS" then
         table.insert(list, { kind = "icon", icon = "i_gem",   name = "GEMS",        sub = "", qty = fmtShort(d.gems or 0), col = COL.cyan, order = 1 })
         table.insert(list, { kind = "icon", icon = "h_ore",   name = "ORE",         sub = "", qty = fmtShort(d.ore or 0), col = COL.orange, order = 2 })
         table.insert(list, { kind = "icon", icon = "i_token", name = "CREST TOKEN", sub = "", qty = tostring(d.crestTokens or 0), col = COL.gold, order = 3 })
-
         local sc = d.scrolls or {}
         table.insert(list, { kind = "icon", icon = "xs_small",  name = "SCROLL S", sub = "SMALL XP",  qty = tostring(sc.s or 0), col = COL.dim, order = 4 })
         table.insert(list, { kind = "icon", icon = "xs_medium", name = "SCROLL M", sub = "MEDIUM XP", qty = tostring(sc.m or 0), col = COL.dim, order = 5 })
         table.insert(list, { kind = "icon", icon = "xs_large",  name = "SCROLL L", sub = "LARGE XP",  qty = tostring(sc.l or 0), col = COL.gold, order = 6 })
-
         if (tonumber(d.elemKeys) or 0) > 0 then
             table.insert(list, { kind = "icon", icon = "i_ekey", name = "ELEM KEY", sub = "", qty = tostring(d.elemKeys), col = COL.purple, order = 7 })
         end
-
         -- Map Fragments
         local maps = {}
         for _, mKey in ipairs(Equip.MapOrder or {}) do
@@ -2232,17 +1819,12 @@ local function populateInventoryGrid()
             local fCnt = (d.frags and tonumber(d.frags[mKey])) or 0
             if fCnt > 0 then
                 table.insert(list, {
-                    kind = "map",
-                    icon = "map_" .. mKey,
-                    name = string.upper(mKey),
-                    sub = "MAP FRAGMENT",
-                    qty = tostring(fCnt),
-                    col = COL.dim,
+                    kind = "map", icon = "map_" .. mKey, name = string.upper(mKey),
+                    sub = "MAP FRAGMENT", qty = tostring(fCnt), col = COL.dim,
                     order = 10 + idx,
                 })
             end
         end
-
         -- Ramen Ingredients
         local ingKeys = {}
         for k, v in pairs(d.ingr or {}) do
@@ -2251,20 +1833,15 @@ local function populateInventoryGrid()
         table.sort(ingKeys)
         for idx, k in ipairs(ingKeys) do
             table.insert(list, {
-                kind = "icon",
-                icon = "ing_" .. k,
-                name = string.upper(k),
+                kind = "icon", icon = "ing_" .. k, name = string.upper(k),
                 sub = "",
                 qty = tostring(d.ingr[k]),
-                col = COL.gold,
-                order = 100 + idx,
+                col = COL.gold, order = 100 + idx,
             })
         end
-
     elseif state.invTab == "CHARS" then
         local teamSet = {}
         for _, tid in ipairs(d.team or {}) do teamSet[tid] = true end
-
         for cid, stars in pairs(d.owned or {}) do
             local def = Defs.Chars[cid]
             if def then
@@ -2273,12 +1850,9 @@ local function populateInventoryGrid()
                 local lv = Defs.LevelOf(d, cid) or 1
                 local prefix = teamSet[cid] and "* " or ""
                 table.insert(list, {
-                    kind = "char",
-                    charId = cid,
-                    evo = evo,
+                    kind = "char", charId = cid, evo = evo,
                     name = prefix .. string.upper(def.name or cid),
-                    sub = string.format("LV%d  S%d%s", lv, tonumber(stars) or 0, evo and " EVO" or ""),
-                    qty = "",
+                    sub = string.format("LV%d  S%d%s", lv, tonumber(stars) or 0, evo and " EVO" or ""), qty = "",
                     col = CHAR_RARITY_COL[rar] or COL.white,
                     order = -(rar * 10000 + (teamSet[cid] and 5000 or 0) + lv * 10 + (tonumber(stars) or 0)),
                 })
@@ -2288,7 +1862,6 @@ local function populateInventoryGrid()
             if a.order ~= b.order then return a.order < b.order end
             return a.name < b.name
         end)
-
     elseif state.invTab == "GEAR" then
         -- Group identical (t, r, l) gear pieces for clean xCount display
         local grouped = {}
@@ -2300,11 +1873,8 @@ local function populateInventoryGrid()
                     local rar = tonumber(g.r) or 1
                     local lv = tonumber(g.l) or 0
                     grouped[gkey] = {
-                        kind = "icon",
-                        icon = g.t,
-                        name = string.upper((gdef and gdef.name) or Meta.GearName(g) or g.t),
-                        sub = lv > 0 and ("+" .. tostring(lv)) or "",
-                        count = 0,
+                        kind = "icon", icon = g.t, name = string.upper((gdef and gdef.name) or Meta.GearName(g) or g.t),
+                        sub = lv > 0 and ("+" .. tostring(lv)) or "", count = 0,
                         col = GEAR_RARITY_COL[rar] or COL.border,
                         order = -(rar * 1000 + lv * 10),
                     }
@@ -2320,7 +1890,6 @@ local function populateInventoryGrid()
             if a.order ~= b.order then return a.order < b.order end
             return a.name < b.name
         end)
-
     elseif state.invTab == "PETS" then
         local grouped = {}
         for pid, p in pairs(d.petBag or {}) do
@@ -2332,11 +1901,9 @@ local function populateInventoryGrid()
                     local pdef = Pets.Defs and Pets.Defs[p.k]
                     local rar = (pdef and tonumber(pdef.rarity)) or 1
                     grouped[pkey] = {
-                        kind = "pet",
-                        petKey = p.k,
+                        kind = "pet", petKey = p.k,
                         name = (isEq and "* " or "") .. string.upper((pdef and pdef.name) or p.k),
-                        sub = "S" .. tostring(st),
-                        count = 0,
+                        sub = "S" .. tostring(st), count = 0,
                         col = PET_RARITY_COL[rar] or COL.border,
                         order = -(rar * 1000 + (isEq and 500 or 0) + st * 10),
                     }
@@ -2353,26 +1920,19 @@ local function populateInventoryGrid()
             return a.name < b.name
         end)
     end
-
     local shown = 0
     for idx, item in ipairs(list) do
         if q == "" or string.find(string.lower(item.name), q, 1, true) or string.find(string.lower(item.sub), q, 1, true) then
             shown += 1
             local cell = mk("Frame", {
-                BackgroundColor3 = COL.card,
-                BorderSizePixel = 0,
-                LayoutOrder = idx,
+                BackgroundColor3 = COL.card, BorderSizePixel = 0, LayoutOrder = idx,
             }, invGridScroll)
             addStroke(cell, item.col, 1.8)
-
             local artBox = mk("Frame", {
                 Size = UDim2.new(1, -8, 0, 52),
-                Position = UDim2.fromOffset(4, 4),
-                BackgroundColor3 = Color3.fromRGB(34, 34, 42),
-                BorderSizePixel = 0,
+                Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(34, 34, 42), BorderSizePixel = 0,
                 ClipsDescendants = true,
             }, cell)
-
             if item.kind == "char" then
                 pcall(UIKit.Sprite, artBox, item.charId, item.evo, {
                     Size = UDim2.fromOffset(48, 48),
@@ -2387,29 +1947,23 @@ local function populateInventoryGrid()
                 })
             elseif item.kind == "map" then
                 mk("ImageLabel", {
-                    Size = UDim2.fromScale(1, 1),
-                    BackgroundTransparency = 1,
-                    Image = Assets.Id(item.icon),
-                    ScaleType = Enum.ScaleType.Crop,
-                    ResampleMode = Enum.ResamplerMode.Pixelated,
+                    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Assets.Id(item.icon),
+                    ScaleType = Enum.ScaleType.Crop, ResampleMode = Enum.ResamplerMode.Pixelated,
                     ZIndex = artBox.ZIndex + 1,
                 }, artBox)
             else
                 putGameIcon(artBox, item.icon, 42, UDim2.new(0.5, -21, 0.5, -21), artBox.ZIndex + 2)
             end
-
             if item.qty and item.qty ~= "" then
                 local qLbl = mkLabel(artBox, "x" .. item.qty, 11, COL.gold, Enum.TextXAlignment.Right)
                 qLbl.Size = UDim2.new(1, -4, 0, 14)
                 qLbl.Position = UDim2.new(0, 2, 1, -15)
                 qLbl.ZIndex = artBox.ZIndex + 5
             end
-
             local nameL = mkLabel(cell, item.name, 9, item.col, Enum.TextXAlignment.Center)
             nameL.Size = UDim2.new(1, -6, 0, 26)
             nameL.Position = UDim2.fromOffset(3, 58)
             nameL.TextWrapped = true
-
             if item.sub and item.sub ~= "" then
                 local subL = mkLabel(cell, item.sub, 9, COL.dim, Enum.TextXAlignment.Center)
                 subL.Size = UDim2.new(1, -6, 0, 14)
@@ -2417,10 +1971,8 @@ local function populateInventoryGrid()
             end
         end
     end
-
     invCountTitle.Text = string.format("%s  (%d)", state.invTab, shown)
 end
-
 for tabName, b in pairs(invTabs) do
     b.Activated:Connect(function()
         state.invTab = tabName
@@ -2431,118 +1983,81 @@ for tabName, b in pairs(invTabs) do
     end)
 end
 searchInput:GetPropertyChangedSignal("Text"):Connect(populateInventoryGrid)
-
--- ============================================================================
 -- PAGE 3: SETTINGS (All 8 Mechanics + Standalone Raid Selector)
--- ============================================================================
 local settingsPage = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, body)
-
 local setPageTitle = mkLabel(settingsPage, "SETTINGS  (NAREE DIWA)", 15, COL.gold, Enum.TextXAlignment.Left)
 setPageTitle.Size = UDim2.fromOffset(280, 26)
 setPageTitle.Position = UDim2.fromOffset(2, 0)
-
 local btnBackFromSet = mkButton(settingsPage, {
     Size = UDim2.fromOffset(92, 26),
     Position = UDim2.new(1, -92, 0, 0),
-    BackgroundColor3 = COL.red,
-    Text = "กลับ",
-    TextSize = 14,
-    TextColor3 = COL.white,
-    BorderSizePixel = 0,
+    BackgroundColor3 = COL.red, Text = "กลับ", TextSize = 14,
+    TextColor3 = COL.white, BorderSizePixel = 0,
 })
 addStroke(btnBackFromSet, COL.border, 1)
-
 local setListScroll = mk("ScrollingFrame", {
     Size = UDim2.new(1, -4, 1, -34),
-    Position = UDim2.fromOffset(2, 32),
-    BackgroundColor3 = COL.card,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 5,
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
+    Position = UDim2.fromOffset(2, 32), BackgroundColor3 = COL.card, BorderSizePixel = 0,
+    ScrollBarThickness = 5, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0),
 }, settingsPage)
 addStroke(setListScroll, COL.border, 1)
 mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, setListScroll)
 mk("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, setListScroll)
-
 local orderCounter = 0
 local function nextOrder() orderCounter += 1 return orderCounter end
-
 local function addSectionHeader(text, col)
     local h = mkLabel(setListScroll, text, 13, col or COL.cyan, Enum.TextXAlignment.Left)
     h.Size = UDim2.new(1, -6, 0, 24)
     h.LayoutOrder = nextOrder()
 end
-
 local function addToggleRow(cfgKey, labelText, onChange)
     local row = mkButton(setListScroll, {
         Size = UDim2.new(1, -6, 0, 38),
-        BackgroundColor3 = COL.panel,
-        Text = "",
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.panel, Text = "", BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     })
     addStroke(row, COL.border, 1)
-
     local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
     lbl.Size = UDim2.new(0.78, 0, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
-
     local val = mkLabel(row, cfg[cfgKey] and "ON" or "OFF", 13, cfg[cfgKey] and COL.green or COL.red, Enum.TextXAlignment.Right)
     val.Size = UDim2.new(0.22, -10, 1, 0)
     val.Position = UDim2.new(0.78, 0, 0, 0)
-
     local function refresh()
         val.Text = cfg[cfgKey] and "ON" or "OFF"
         val.TextColor3 = cfg[cfgKey] and COL.green or COL.red
     end
-
     row.Activated:Connect(function()
         cfg[cfgKey] = not cfg[cfgKey]
         refresh()
         if onChange then onChange(cfg[cfgKey]) end
         saveConfig()
     end)
-
     return { row = row, val = val, refresh = refresh }
 end
-
 local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     local row = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 38),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(row, COL.border, 1)
-
     local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
     lbl.Size = UDim2.new(1, -146, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
-
     local boxBg = mk("Frame", {
         Size = UDim2.fromOffset(126, 28),
         Position = UDim2.new(1, -132, 0.5, -14),
-        BackgroundColor3 = COL.bg,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.bg, BorderSizePixel = 0,
     }, row)
     addStroke(boxBg, accentCol or COL.gold, 1)
-
     local tb = mk("TextBox", {
         Size = UDim2.new(1, -10, 1, 0),
-        Position = UDim2.fromOffset(5, 0),
-        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(5, 0), BackgroundTransparency = 1,
         Text = tostring(math.floor(tonumber(cfg[cfgKey]) or 0)),
-        PlaceholderText = "พิมพ์ตัวเลข...",
-        ClearTextOnFocus = false,
-        Font = PIXEL_FONT,
-        TextSize = 15,
-        TextColor3 = accentCol or COL.gold,
-        PlaceholderColor3 = COL.dim,
-        TextXAlignment = Enum.TextXAlignment.Right,
-        ZIndex = boxBg.ZIndex + 2,
+        PlaceholderText = "พิมพ์ตัวเลข...", ClearTextOnFocus = false, Font = PIXEL_FONT,
+        TextSize = 15, TextColor3 = accentCol or COL.gold, PlaceholderColor3 = COL.dim,
+        TextXAlignment = Enum.TextXAlignment.Right, ZIndex = boxBg.ZIndex + 2,
     }, boxBg)
-
     tb.FocusLost:Connect(function()
         local raw = tostring(tb.Text or ""):gsub("[^%d]", "")
         local n = tonumber(raw)
@@ -2554,71 +2069,49 @@ local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
         tb.Text = tostring(n)
         saveConfig()
     end)
-
     return tb
 end
-
 local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
     local row = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 38),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(row, COL.border, 1)
-
     local lbl = mkLabel(row, labelText, 12, COL.white, Enum.TextXAlignment.Left)
     lbl.Size = UDim2.new(1, -150, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
-
     local bMinus = mkButton(row, {
         Size = UDim2.fromOffset(28, 28),
         Position = UDim2.new(1, -134, 0.5, -14),
         BackgroundColor3 = COL.grey,
         Text = "-",
-        TextSize = 15,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0,
     })
-
     local boxBg = mk("Frame", {
         Size = UDim2.fromOffset(64, 28),
         Position = UDim2.new(1, -102, 0.5, -14),
-        BackgroundColor3 = COL.bg,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.bg, BorderSizePixel = 0,
     }, row)
     addStroke(boxBg, COL.border, 1)
-
     local tb = mk("TextBox", {
         Size = UDim2.new(1, -6, 1, 0),
-        Position = UDim2.fromOffset(3, 0),
-        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(3, 0), BackgroundTransparency = 1,
         Text = tostring(math.floor(tonumber(cfg[cfgKey]) or minVal)),
-        ClearTextOnFocus = false,
-        Font = PIXEL_FONT,
-        TextSize = 15,
-        TextColor3 = accentCol or COL.gold,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        ZIndex = boxBg.ZIndex + 2,
+        ClearTextOnFocus = false, Font = PIXEL_FONT, TextSize = 15,
+        TextColor3 = accentCol or COL.gold, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = boxBg.ZIndex + 2,
     }, boxBg)
-
     local bPlus = mkButton(row, {
         Size = UDim2.fromOffset(28, 28),
         Position = UDim2.new(1, -34, 0.5, -14),
-        BackgroundColor3 = COL.grey,
-        Text = "+",
-        TextSize = 15,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.grey, Text = "+", TextSize = 15,
+        TextColor3 = COL.white, BorderSizePixel = 0,
     })
-
     local function applyVal(v)
         v = math.clamp(math.floor(tonumber(v) or minVal), minVal, maxVal)
         cfg[cfgKey] = v
         tb.Text = tostring(v)
         saveConfig()
     end
-
     bMinus.Activated:Connect(function() applyVal((tonumber(cfg[cfgKey]) or minVal) - 1) end)
     bPlus.Activated:Connect(function() applyVal((tonumber(cfg[cfgKey]) or minVal) + 1) end)
     tb.FocusLost:Connect(function()
@@ -2626,56 +2119,36 @@ local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
         applyVal(tonumber(raw) or cfg[cfgKey])
     end)
 end
-
 -- Section 0: Speed, Tutorial, Codes, Claims & Taiyaki 5h Buff
 addSectionHeader("SPEED / TUTORIAL / CODES / AUTO CLAIM / TAIYAKI", COL.green)
 addToggleRow("AUTO_SPEED", "ปรับความเร็วเกม 2x อัตโนมัติ (มีพาสเปิด 3x)")
 addToggleRow("AUTO_SKIP_TUTORIAL", "ข้าม Tutorial + รับฟรี 10 โรลแรก")
 addToggleRow("AUTO_REDEEM_CODES", "ใส่ Code อัตโนมัติ (เช็กซ้ำเมื่อเลเวลถึง)")
-
 do
     local row = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 36),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(row, COL.border, 1)
-
     local boxBg = mk("Frame", {
         Size = UDim2.new(1, -104, 0, 26),
-        Position = UDim2.fromOffset(8, 5),
-        BackgroundColor3 = COL.bg,
-        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(8, 5), BackgroundColor3 = COL.bg, BorderSizePixel = 0,
     }, row)
     addStroke(boxBg, COL.border, 1)
-
     local codeTb = mk("TextBox", {
         Size = UDim2.new(1, -12, 1, 0),
-        Position = UDim2.fromOffset(6, 0),
-        BackgroundTransparency = 1,
-        Text = tostring(cfg.CUSTOM_CODES or ""),
-        PlaceholderText = "ใส่โค้ดเพิ่มเอง (คั่นด้วย , ) ...",
-        ClearTextOnFocus = false,
-        Font = PIXEL_FONT,
-        TextSize = 11,
-        TextColor3 = COL.white,
-        PlaceholderColor3 = COL.dim,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = boxBg.ZIndex + 2,
+        Position = UDim2.fromOffset(6, 0), BackgroundTransparency = 1, Text = tostring(cfg.CUSTOM_CODES or ""),
+        PlaceholderText = "ใส่โค้ดเพิ่มเอง (คั่นด้วย , ) ...", ClearTextOnFocus = false, Font = PIXEL_FONT,
+        TextSize = 11, TextColor3 = COL.white, PlaceholderColor3 = COL.dim,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = boxBg.ZIndex + 2,
     }, boxBg)
-
     local btnRedeemNow = mkButton(row, {
         Size = UDim2.fromOffset(84, 26),
         Position = UDim2.new(1, -90, 0, 5),
-        BackgroundColor3 = COL.green,
-        Text = "ใส่โค้ดเลย",
-        TextSize = 11,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.green, Text = "ใส่โค้ดเลย", TextSize = 11,
+        TextColor3 = COL.white, BorderSizePixel = 0,
     })
     addStroke(btnRedeemNow, COL.border, 1)
-
     codeTb.FocusLost:Connect(function()
         cfg.CUSTOM_CODES = tostring(codeTb.Text or "")
         saveConfig()
@@ -2686,13 +2159,11 @@ do
         task.spawn(function() pcall(stepAutoCodes, true) end)
     end)
 end
-
 addToggleRow("AUTO_CLAIM_DAILY", "เคลม Daily Login + สุ่มฟรีรายวัน")
 addToggleRow("AUTO_CLAIM_QUESTS", "เคลม Daily Quests + โบนัสเควสต์")
 addToggleRow("AUTO_CLAIM_ACHIEVEMENTS", "เคลม Achievements อัตโนมัติ")
 addToggleRow("AUTO_CLAIM_INDEX", "เคลมรางวัลสะสมตัวละคร (Index)")
 addToggleRow("AUTO_TAIYAKI", "ทำ + กิน Taiyaki (+10% เพชร) สะสมบัฟ 5 ชม.")
-
 -- Section: Team, Progression & Gear (1-4, 8)
 addSectionHeader("TEAM / UPGRADE / GEAR (ข้อ 1-4, 8)", COL.gold)
 addToggleRow("AUTO_TEAM", "1. จัดทีม 2F / 1S / 1H + ตัว Focus")
@@ -2701,24 +2172,18 @@ addToggleRow("AUTO_AWAKEN", "3. เลเวลถึงแล้ว Awaken ท�
 addToggleRow("AUTO_DUPE", "4. ได้ตัวซ้ำอัปดาว (Dupe) ทันที")
 addToggleRow("AUTO_GEAR", "8. ใส่ Gear ดีที่สุดให้ทีมเสมอ")
 addToggleRow("AUTO_GEAR_UPGRADE", "8. อัปเกรด Gear ตัวในทีมอัตโนมัติ")
-
 -- Section: Auto Sell Gear by Rarity + Grade
 addSectionHeader("AUTO SELL GEAR - เลือกระดับ & GRADE ที่จะขาย", COL.red)
 addToggleRow("AUTO_SELL_GEAR", "เปิดขาย Gear อัตโนมัติ (ข้ามตัวที่ล็อก/สวมใส่)")
-
 do
     local rarPanel = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 82),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(rarPanel, COL.border, 1)
-
     local rHdr = mkLabel(rarPanel, "เลือกระดับ (Rarity) ที่อนุญาตให้ขาย (สีเขียว = ขาย):", 11, COL.dim, Enum.TextXAlignment.Left)
     rHdr.Size = UDim2.new(1, -16, 0, 18)
     rHdr.Position = UDim2.fromOffset(8, 3)
-
     local RAR_OPTS = {
         { k = "1", name = "COMMON",    col = GEAR_RARITY_COL[1] },
         { k = "2", name = "RARE",      col = GEAR_RARITY_COL[2] },
@@ -2728,7 +2193,6 @@ do
         { k = "6", name = "LIMITED",   col = GEAR_RARITY_COL[6] },
     }
     cfg.SELL_RARITIES = type(cfg.SELL_RARITIES) == "table" and cfg.SELL_RARITIES or {}
-
     for idx, opt in ipairs(RAR_OPTS) do
         local colIdx = (idx - 1) % 3
         local rowIdx = math.floor((idx - 1) / 3)
@@ -2736,11 +2200,8 @@ do
         local b = mkButton(rarPanel, {
             Size = UDim2.new(1 / 3, -8, 0, 24),
             Position = UDim2.new(colIdx / 3, 4, 0, 24 + rowIdx * 28),
-            BackgroundColor3 = isOn and COL.green or COL.grey,
-            Text = opt.name,
-            TextSize = 11,
-            TextColor3 = COL.white,
-            BorderSizePixel = 0,
+            BackgroundColor3 = isOn and COL.green or COL.grey, Text = opt.name, TextSize = 11,
+            TextColor3 = COL.white, BorderSizePixel = 0,
         })
         addStroke(b, opt.col, 1)
         b.Activated:Connect(function()
@@ -2749,32 +2210,23 @@ do
             saveConfig()
         end)
     end
-
     local grdPanel = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 54),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(grdPanel, COL.border, 1)
-
     local gHdr = mkLabel(grdPanel, "เลือก Grade ที่อนุญาตให้ขาย (ต้องตรงทั้ง Rarity และ Grade):", 11, COL.dim, Enum.TextXAlignment.Left)
     gHdr.Size = UDim2.new(1, -16, 0, 18)
     gHdr.Position = UDim2.fromOffset(8, 3)
-
     local GRADES_LIST = { "D", "C", "B", "A", "S", "X" }
     cfg.SELL_GRADES = type(cfg.SELL_GRADES) == "table" and cfg.SELL_GRADES or {}
-
     for idx, gKey in ipairs(GRADES_LIST) do
         local isOn = (cfg.SELL_GRADES[gKey] == true)
         local gb = mkButton(grdPanel, {
             Size = UDim2.new(1 / 6, -6, 0, 24),
             Position = UDim2.new((idx - 1) / 6, 3, 0, 24),
-            BackgroundColor3 = isOn and COL.green or COL.grey,
-            Text = gKey,
-            TextSize = 12,
-            TextColor3 = COL.white,
-            BorderSizePixel = 0,
+            BackgroundColor3 = isOn and COL.green or COL.grey, Text = gKey, TextSize = 12,
+            TextColor3 = COL.white, BorderSizePixel = 0,
         })
         addStroke(gb, COL.border, 1)
         gb.Activated:Connect(function()
@@ -2784,46 +2236,32 @@ do
         end)
     end
 end
-
 -- Section: Summon Batch (10x / 50x) + Mythic & Soul King (Divine)
 addSectionHeader("SUMMON MODE (10x / 50x) + MYTHIC & SOUL KING", COL.pink)
 local syncBatchBtnsGlobal
-
 do
     local batchRow = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 36),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(batchRow, COL.border, 1)
-
     local bLbl = mkLabel(batchRow, "จำนวนโรลต่อครั้ง:", 12, COL.white, Enum.TextXAlignment.Left)
     bLbl.Size = UDim2.new(0.42, 0, 1, 0)
     bLbl.Position = UDim2.fromOffset(10, 0)
-
     local btn10 = mkButton(batchRow, {
         Size = UDim2.new(0.28, -6, 0, 26),
         Position = UDim2.new(0.42, 2, 0.5, -13),
-        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) ~= 50) and COL.cyan or COL.grey,
-        Text = "10x (1,000)",
-        TextSize = 12,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) ~= 50) and COL.cyan or COL.grey, Text = "10x (1,000)",
+        TextSize = 12, TextColor3 = COL.white, BorderSizePixel = 0,
     })
     addStroke(btn10, COL.border, 1)
-
     local btn50 = mkButton(batchRow, {
         Size = UDim2.new(0.28, -6, 0, 26),
         Position = UDim2.new(0.71, 2, 0.5, -13),
-        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) == 50) and COL.purple or COL.grey,
-        Text = "50x (5,000)",
-        TextSize = 12,
-        TextColor3 = COL.white,
-        BorderSizePixel = 0,
+        BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) == 50) and COL.purple or COL.grey, Text = "50x (5,000)",
+        TextSize = 12, TextColor3 = COL.white, BorderSizePixel = 0,
     })
     addStroke(btn50, COL.border, 1)
-
     local function syncBatchBtns()
         local is50 = (tonumber(cfg.ROLL_BATCH) == 50)
         btn10.BackgroundColor3 = (not is50) and COL.cyan or COL.grey
@@ -2833,21 +2271,18 @@ do
     btn10.Activated:Connect(function() cfg.ROLL_BATCH = 10 syncBatchBtns() saveConfig() end)
     btn50.Activated:Connect(function() cfg.ROLL_BATCH = 50 syncBatchBtns() saveConfig() end)
 end
-
 -- Mythic Summon Sub-Section
 addSectionHeader("MYTHIC SUMMON (สะสมถึงเป้า -> สุ่มรัวลงมาหยุดที่ขั้นต่ำ)", COL.pink)
 addToggleRow("AUTO_ROLL_MYTHIC", "5A. เปิดสุ่มหาตัวละคร Mythic")
 addNumberInputRow("MYTHIC_CONTINUE_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.cyan)
 addNumberInputRow("MIN_GEMS_KEEP", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.gold)
 addStepperInputRow("TARGET_MYTHICS", "ได้ Mythic ครบกี่ตัวแล้วหยุดสุ่ม:", 1, 99, COL.pink)
-
 -- Soul King (Divine) Summon Sub-Section
 addSectionHeader("SOUL KING (DIVINE) SUMMON", COL.gold)
 addToggleRow("AUTO_ROLL_SOULKING", "5B. เปิดสุ่มหา Soul King (Divine)")
 addNumberInputRow("SOULKING_START_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.gold)
 addNumberInputRow("SOULKING_CONTINUE_GEMS", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.cyan)
 addStepperInputRow("TARGET_SOULKING", "สุ่มได้ Soul King กี่ตัวแล้วหยุด:", 1, 999, COL.gold)
-
 -- Section: Story / Infinite Loop (6)
 addSectionHeader("STORY <-> INFINITE MODE (ข้อ 6)", COL.cyan)
 local refreshFarmModeUI
@@ -2855,32 +2290,23 @@ local raidToggleCtrl
 do
     local row = mkButton(setListScroll, {
         Size = UDim2.new(1, -6, 0, 34),
-        BackgroundColor3 = COL.panel,
-        Text = "",
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.panel, Text = "", BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     })
     addStroke(row, COL.border, 1)
-
     local lbl = mkLabel(row, "โหมดฟาร์มหลัก:", 12, COL.white, Enum.TextXAlignment.Left)
     lbl.Size = UDim2.new(0.40, 0, 1, 0)
     lbl.Position = UDim2.fromOffset(10, 0)
-
     local modeVal = mkLabel(row, "", 12, COL.cyan, Enum.TextXAlignment.Right)
     modeVal.Size = UDim2.new(0.60, -10, 1, 0)
     modeVal.Position = UDim2.new(0.40, 0, 0, 0)
-
     local FARM_MODE_TEXT = {
         STORY_LOOP    = "STORY AUTO-NEXT <-> INF",
-        INFINITE_ONLY = "INFINITE ONLY",
-        MANUAL        = "OFF (เลือกฟาร์มเอง)",
+        INFINITE_ONLY = "INFINITE ONLY", MANUAL        = "OFF (เลือกฟาร์มเอง)",
     }
     local FARM_MODE_COLOR = {
-        STORY_LOOP    = COL.cyan,
-        INFINITE_ONLY = COL.green,
-        MANUAL        = COL.dim,
+        STORY_LOOP    = COL.cyan, INFINITE_ONLY = COL.green, MANUAL        = COL.dim,
     }
-
     refreshFarmModeUI = function()
         if cfg.RAID_MODE then
             modeVal.Text = "PAUSED (RAID ON)"
@@ -2892,7 +2318,6 @@ do
         end
     end
     refreshFarmModeUI()
-
     row.Activated:Connect(function()
         if cfg.RAID_MODE then
             -- Clicking Farm Mode while Raid is ON turns off Raid so Point 6 resumes cleanly
@@ -2914,7 +2339,6 @@ do
         saveConfig()
     end)
 end
-
 -- Section: Standalone Raid Option (7)
 addSectionHeader("STANDALONE RAID OPTION - แยกโหมด (ข้อ 7)", COL.orange)
 raidToggleCtrl = addToggleRow("RAID_MODE", "7. เปิดโหมดฟาร์ม Raid แยก (หยุดข้อ 6 ทันที)", function(isOn)
@@ -2923,42 +2347,32 @@ raidToggleCtrl = addToggleRow("RAID_MODE", "7. เปิดโหมดฟาร
     end
     if refreshFarmModeUI then refreshFarmModeUI() end
 end)
-
 do
     -- Boss selector
     local bossRow = mkButton(setListScroll, {
         Size = UDim2.new(1, -6, 0, 34),
-        BackgroundColor3 = COL.panel,
-        Text = "",
-        BorderSizePixel = 0,
+        BackgroundColor3 = COL.panel, Text = "", BorderSizePixel = 0,
         LayoutOrder = nextOrder(),
     })
     addStroke(bossRow, COL.border, 1)
-
     local bLbl = mkLabel(bossRow, "บอส Raid (คลิกเปลี่ยน):", 12, COL.white, Enum.TextXAlignment.Left)
     bLbl.Size = UDim2.new(0.48, 0, 1, 0)
     bLbl.Position = UDim2.fromOffset(10, 0)
-
     local bVal = mkLabel(bossRow, string.upper(getRaidBossName(cfg.RAID_BOSS)), 12, COL.gold, Enum.TextXAlignment.Right)
     bVal.Size = UDim2.new(0.52, -10, 1, 0)
     bVal.Position = UDim2.new(0.48, 0, 0, 0)
-
     bossRow.Activated:Connect(function()
         local idx = (getRaidBossIndex(cfg.RAID_BOSS) % #RAID_BOSS_LIST) + 1
         cfg.RAID_BOSS = RAID_BOSS_LIST[idx].id
         bVal.Text = string.upper(RAID_BOSS_LIST[idx].name)
         saveConfig()
     end)
-
     -- Difficulty selector (NORMAL / NIGHTMARE / ABYSS)
     local diffRow = mk("Frame", {
         Size = UDim2.new(1, -6, 0, 36),
-        BackgroundColor3 = COL.panel,
-        BorderSizePixel = 0,
-        LayoutOrder = nextOrder(),
+        BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(diffRow, COL.border, 1)
-
     local diffBtns = {}
     local diffColors = { [1] = COL.green, [2] = COL.red, [3] = COL.purple }
     for dIdx = 1, 3 do
@@ -2967,9 +2381,7 @@ do
             Position = UDim2.new((dIdx - 1) / 3, 3, 0.5, -13),
             BackgroundColor3 = (cfg.RAID_DIFF == dIdx) and diffColors[dIdx] or COL.grey,
             Text = RAID_DIFF_NAMES[dIdx],
-            TextSize = 12,
-            TextColor3 = COL.white,
-            BorderSizePixel = 0,
+            TextSize = 12, TextColor3 = COL.white, BorderSizePixel = 0,
         })
         addStroke(db, COL.border, 1)
         diffBtns[dIdx] = db
@@ -2982,7 +2394,6 @@ do
         end)
     end
 end
-
 -- Wire Landscape Quick Buttons to Settings State
 qBtnFarm.Activated:Connect(function()
     if cfg.RAID_MODE then
@@ -2997,4 +2408,279 @@ qBtnFarm.Activated:Connect(function()
     if refreshFarmModeUI then refreshFarmModeUI() end
     saveConfig()
 end)
-
+qBtnRaid.Activated:Connect(function()
+    cfg.RAID_MODE = not cfg.RAID_MODE
+    if cfg.RAID_MODE then setStoryAutoNext(false) end
+    if raidToggleCtrl then raidToggleCtrl.refresh() end
+    if refreshFarmModeUI then refreshFarmModeUI() end
+    saveConfig()
+end)
+qBtnRollBatch.Activated:Connect(function()
+    cfg.ROLL_BATCH = (tonumber(cfg.ROLL_BATCH) == 50) and 10 or 50
+    if syncBatchBtnsGlobal then syncBatchBtnsGlobal() end
+    saveConfig()
+end)
+-- Navigation Wiring
+local function showPage(p)
+    state.page = p
+    mainPage.Visible = (p == "main")
+    itemsPage.Visible = (p == "items")
+    settingsPage.Visible = (p == "settings")
+    if p == "items" then populateInventoryGrid() end
+end
+btnOpenItems.Activated:Connect(function() showPage("items") end)
+btnOpenSettings.Activated:Connect(function() showPage("settings") end)
+btnBackFromItems.Activated:Connect(function() showPage("main") end)
+btnBackFromSet.Activated:Connect(function() showPage("main") end)
+local telemetryWs = nil
+local function stopAll()
+    running = false
+    if telemetryWs then
+        pcall(function() telemetryWs:Close() end)
+        telemetryWs = nil
+    end
+    for _, conn in ipairs(connections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(connections)
+    if gui and gui.Parent then gui:Destroy() end
+end
+getgenv()._NAREE_DIWA_STOP = stopAll
+btnStopScript.Activated:Connect(stopAll)
+gui.Parent = playerGui
+-- Live Dashboard Refresh Loop (1s)
+task.spawn(function()
+    while running and gui.Parent do
+        pcall(function()
+            local d = getData()
+            local gems = tonumber(d.gems) or 0
+            if state.startGems == nil then state.startGems = gems end
+            local lv = tonumber(d.level) or 1
+            local xp = tonumber(d.xp) or 0
+            local okNext, xpNeed = pcall(Meta.XpToNext, lv)
+            xpNeed = (okNext and tonumber(xpNeed) and xpNeed > 0) and xpNeed or math.max(100, lv * 350)
+            plrLvLbl.Text = "LV " .. tostring(lv)
+            xpValLbl.Text = string.format("%s / %s XP", tostring(math.floor(xp)), fmtShort(xpNeed))
+            local lit = math.clamp(math.floor((xp / xpNeed) * 18 + 0.5), 0, 18)
+            for i = 1, 18 do
+                xpSegs[i].BackgroundColor3 = (i <= lit) and COL.green or Color3.fromRGB(45, 58, 36)
+            end
+            local sc = d.scrolls or {}
+            local totalScrolls = (tonumber(sc.s) or 0) + (tonumber(sc.m) or 0) + (tonumber(sc.l) or 0)
+            local redGunCount = 0
+            for _, g in pairs(d.gear or {}) do
+                if type(g) == "table" and g.t == "eq_rd_maw" then redGunCount += 1 end
+            end
+            resValueLabels.gems.Text   = fmtShort(gems)
+            resValueLabels.ore.Text    = fmtShort(d.ore or 0)
+            resValueLabels.crest.Text  = fmtShort(d.crestTokens or 0)
+            resValueLabels.scroll.Text = tostring(totalScrolls)
+            resValueLabels.eggs.Text   = tostring(d.petEggs or 0)
+            resValueLabels.redgun.Text = tostring(redGunCount)
+            local bestW = tonumber(d.best) or 1
+            local curW = tonumber(d.wave) or 1
+            local pwr = Meta.TeamPower(d) or 0
+            if cfg.RAID_MODE then
+                modeTitleLbl.Text = string.format("RAID: %s (%s)", string.upper(getRaidBossName(cfg.RAID_BOSS)), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
+            elseif cfg.FARM_MODE == "MANUAL" then
+                modeTitleLbl.Text = "MANUAL MODE (เลือกฟาร์มเอง)"
+            elseif state.battleMode == "story" then
+                modeTitleLbl.Text = "STORY AUTO-NEXT (STAGE " .. tostring(state.currentStage or "?") .. ")"
+            else
+                modeTitleLbl.Text = "INFINITE MODE"
+            end
+            bestWaveLbl.Text = "BEST WAVE " .. tostring(bestW)
+            curWaveLbl.Text  = "WAVE " .. tostring(curW)
+            teamPwrLbl.Text  = "PWR " .. fmtShort(pwr)
+            bestWShortLbl.Text = "BEST W" .. tostring(bestW)
+            -- 13 Story Chapters bar
+            local nextStg = Story.Next(d, 1) or 1
+            local curChap = math.clamp(math.ceil(nextStg / (Story.PerChapter or 5)), 1, 13)
+            for i = 1, 13 do
+                local firstOfChap = (i - 1) * (Story.PerChapter or 5) + 1
+                local lastOfChap = i * (Story.PerChapter or 5)
+                local chapDone = (tonumber(d.story and d.story[lastOfChap]) or 0) > 0
+                local chapStarted = (tonumber(d.story and d.story[firstOfChap]) or 0) > 0 or i == curChap
+                chapBlocks[i].BackgroundColor3 = chapDone and COL.green or (chapStarted and COL.orange or Color3.fromRGB(52, 54, 66))
+            end
+            -- Mythic, Soul King & Taiyaki status line
+            local okMeal, activeMeal, mealLeft = pcall(Ramen.Meal, d)
+            local taiyakiStr = ""
+            if okMeal and type(activeMeal) == "table" and (tonumber(mealLeft) or 0) > 0 then
+                local tFmt = (Ramen.TimeText and Ramen.TimeText(mealLeft)) or fmtClock(mealLeft)
+                taiyakiStr = string.format("%s %s  |  ", string.upper(activeMeal.id == "taiyaki" and "TAIYAKI" or tostring(activeMeal.name or "FOOD")), tFmt)
+            end
+            local skPart = cfg.AUTO_ROLL_SOULKING
+                and string.format("  |  SK %d/%d", countTotalSoulKings(d), tonumber(cfg.TARGET_SOULKING) or 1)
+                or ""
+            mythicStatusLbl.Text = string.format("%sMYTHIC %d/%d%s", taiyakiStr, countOwnedMythics(d), tonumber(cfg.TARGET_MYTHICS) or 4, skPart)
+            -- Team 4 Fighters + 1 Pet
+            local team = d.team or {}
+            for i = 1, 4 do
+                local fid = team[i]
+                local def = fid and Defs.Chars[fid]
+                if fid and def then
+                    local uLv = Defs.LevelOf(d, fid) or 1
+                    local uCap = maxLevelOf(d, fid)
+                    local stars = tonumber(d.owned and d.owned[fid]) or 0
+                    local isEvo = (d.evo and d.evo[fid] == true)
+                    teamCards[i].name.Text = string.upper(def.name or fid)
+                    teamCards[i].mid.Text  = string.format("%d/%d", uLv, uCap)
+                    teamCards[i].bot.Text  = string.format("S%d%s", stars, isEvo and " EVO" or "")
+                else
+                    teamCards[i].name.Text = "-"
+                    teamCards[i].mid.Text  = "0/60"
+                    teamCards[i].bot.Text  = "S0"
+                end
+            end
+            local eqPet = d.petId and d.petBag and d.petBag[d.petId]
+            if eqPet and Pets.Defs and Pets.Defs[eqPet.k] then
+                teamCards[5].name.Text = string.upper(Pets.Defs[eqPet.k].name)
+                teamCards[5].mid.Text  = "PET"
+                teamCards[5].bot.Text  = "S" .. tostring(eqPet.st or 0)
+            else
+                teamCards[5].name.Text = "NO PET"
+                teamCards[5].mid.Text  = "PET"
+                teamCards[5].bot.Text  = "S0"
+            end
+            local curSpd = tonumber(d.speed) or 1
+            quickInfoLbl.Text = string.format("SPEED %dX  |  ROLL %dX  |  %s", curSpd, (tonumber(cfg.ROLL_BATCH) == 50) and 50 or 10, fmtShort(gems) .. " GEM")
+            qBtnRaid.Text = cfg.RAID_MODE and "RAID: ON" or "RAID: OFF"
+            qBtnRaid.TextColor3 = cfg.RAID_MODE and COL.green or COL.orange
+            qBtnRollBatch.Text = "สุ่ม: " .. ((tonumber(cfg.ROLL_BATCH) == 50) and "50x" or "10x")
+            miniPill.Text = string.format("NAREE • W%d [เปิด]", curW)
+            doingValLbl.Text  = state.nowDoing
+            doingTimeLbl.Text = "for " .. tostring(math.floor(os.clock() - state.nowDoingAt)) .. "s"
+            local elapsed = math.max(1, os.clock() - state.startTime)
+            local gained = math.max(0, gems - (state.startGems or gems))
+            local perHr = (gained / elapsed) * 3600
+            timeValLbl.Text = "TIME " .. fmtClock(elapsed)
+            gemDiffLbl.Text = "+" .. fmtShort(gained) .. " GEM"
+            wlValLbl.Text   = string.format("W %d   L %d", state.wins, state.losses)
+            gemRateLbl.Text = string.format("%s gem/hr  -  run %s", fmtShort(perHr), fmtClock(os.clock() - state.runStartTime))
+        end)
+        task.wait(1)
+    end
+end)
+-- MyRam Multi-Instance Dashboard Telemetry Reporter (127.0.0.1:27968)
+local httpReq = request or http_request or (syn and syn.request) or (http and http.request)
+local function collectRareUnitsForTelemetry(d)
+    local out = {}
+    local seen = {}
+    local keys = Defs.CharKeys or {}
+    local function checkChar(id)
+        if not id or seen[id] then return end
+        local def = Defs.Chars and Defs.Chars[id]
+        local stack = Pets.SecretStack and Pets.SecretStack(id)
+        local rar = Defs.RarityOf and Defs.RarityOf(id)
+        local rName = tostring(rar and rar.name or "")
+        local isDivine = (Defs.Divine and Defs.Divine.keys and table.find(Defs.Divine.keys, id) ~= nil)
+            or (Defs.LiveDivines and Defs.LiveDivines[id] == true)
+            or string.lower(rName) == "divine"
+        local isSecret = (Defs.Secret and Defs.Secret.keys and table.find(Defs.Secret.keys, id) ~= nil)
+            or (Defs.IsSecret and Defs.IsSecret(id) == true)
+            or string.lower(rName) == "secret"
+            or (stack ~= nil and not isDivine)
+        if not isDivine and not isSecret then return end
+        seen[id] = true
+        local tradeCount = (stack and Pets.Eggs and tonumber(Pets.Eggs(d, stack.key))) or 0
+        local isOwned = (d.owned and d.owned[id] ~= nil)
+        local stars = isOwned and (tonumber(d.owned[id]) or 0) or 0
+        local isEvo = (d.evo and d.evo[id] == true) or false
+        local dispName = string.upper(tostring((stack and stack.name) or (def and def.name) or id))
+        local assetStr = Assets.Id((def and def.sprite) or id) or ""
+        table.insert(out, {
+            id = id, name = dispName, tier = isDivine and "DIVINE" or "SECRET",
+            assetId = assetStr, tradeable = tradeCount, owned = isOwned and 1 or 0,
+            stars = stars, evo = isEvo,
+        })
+    end
+    for _, id in ipairs(keys) do checkChar(id) end
+    for id in pairs(Defs.Chars or {}) do checkChar(id) end
+    return out
+end
+local wsConnect = (type(WebSocket) == "table" and WebSocket.connect)
+    or (type(syn) == "table" and type(syn.websocket) == "table" and syn.websocket.connect)
+if type(wsConnect) == "function" or type(httpReq) == "function" then
+    task.spawn(function()
+        while running do
+            pcall(function()
+                local d = getData()
+                local gems = tonumber(d.gems) or 0
+                if state.startGems == nil then state.startGems = gems end
+                local elapsed = math.max(1, os.clock() - state.startTime)
+                local gained = math.max(0, gems - (state.startGems or gems))
+                local perHr = math.floor((gained / elapsed) * 3600)
+                local act
+                if cfg.RAID_MODE then
+                    act = string.format("RAID: %s (%s)", getRaidBossName(cfg.RAID_BOSS), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
+                elseif state.battleMode == "story" then
+                    act = "STORY #" .. tostring(state.currentStage or "?")
+                else
+                    act = "INFINITE W" .. tostring(tonumber(d.wave) or 1)
+                end
+                local body = HttpService:JSONEncode({
+                    gameKey = "anime_pixel_legends", gameName = "Anime Pixel Legends", placeId = game.PlaceId,
+                    userId = LocalPlayer.UserId, username = LocalPlayer.Name, currency = gems,
+                    currencyName = "เพชร (Gems)", currencyPerHour = perHr, level = tonumber(d.level) or 1,
+                    activity = act, units = collectRareUnitsForTelemetry(d),
+                })
+                if type(wsConnect) == "function" then
+                    if not telemetryWs then
+                        local okWs, sock = pcall(wsConnect, "ws://localhost:27968/ws")
+                        if okWs and sock then
+                            telemetryWs = sock
+                            pcall(function()
+                                sock.OnClose:Connect(function()
+                                    if telemetryWs == sock then telemetryWs = nil end
+                                end)
+                            end)
+                        end
+                    end
+                    if telemetryWs then
+                        local okSend = pcall(function() telemetryWs:Send(body) end)
+                        if not okSend then
+                            pcall(function() telemetryWs:Close() end)
+                            telemetryWs = nil
+                        end
+                    elseif type(httpReq) == "function" then
+                        httpReq({
+                            Url = "http://localhost:27968/api/telemetry", Method = "POST",
+                            Headers = { ["Content-Type"] = "application/json" },
+                            Body = body,
+                        })
+                    end
+                elseif type(httpReq) == "function" then
+                    httpReq({
+                        Url = "http://localhost:27968/api/telemetry", Method = "POST",
+                        Headers = { ["Content-Type"] = "application/json" },
+                        Body = body,
+                    })
+                end
+            end)
+            task.wait(5)
+        end
+    end)
+end
+-- Main Automation Loop (All Mechanics)
+task.spawn(function()
+    while running do
+        if not cfg.PAUSED then
+            pcall(stepAutoSpeed)      -- 00. Auto Game Speed (2x free / 3x if pass owned)
+            pcall(stepSkipTutorial)   -- 0A. Skip Tutorial + claim free x10 + bonus gems
+            pcall(stepAutoCodes)      -- 0B. Auto Redeem Codes (re-checks when level rises)
+            pcall(stepAutoClaims)     -- 0C. Auto Claim Daily / Quests / Achievements / Index
+            pcall(stepAutoTaiyaki)    -- 0D. Auto Cook & Eat Taiyaki (+10% gems) up to 5h stack
+            pcall(stepAutoSummon)     -- 5.  10x/50x Mythic & Soul King Summon with custom gem limits
+            pcall(stepAutoDupe)       -- 4.  Upgrade duplicates immediately
+            pcall(stepAutoTeam)       -- 1.  Build 2F / 1S / 1H team (focus + highest rarity)
+            pcall(stepAutoScrolls)    -- 2.  Use XP scrolls on active team
+            pcall(stepAutoAwaken)     -- 3.  Awaken immediately when ready
+            pcall(stepAutoGear)       -- 8A. Equip best gear + upgrade team gear
+            pcall(stepAutoSellGear)   -- 8B. Auto sell unequipped/unlocked gear by Rarity + Grade
+            pcall(stepBattleModes)    -- 6&7. Standalone Raid OR Story Auto-Next <-> Infinite loop
+        end
+        task.wait(1.5)
+    end
+end)
+-- [END OF NAREE DIWA]
